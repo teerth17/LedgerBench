@@ -1,0 +1,112 @@
+# Planned architecture
+
+LedgerBench is planned as a modular monolith using Ports and Adapters. Domain services own financial and benchmark rules. Interfaces for model inference, persistence, and scenario loading allow the application to use adapter implementations without coupling the domain to them.
+
+## Planned technology stack
+
+| Area | Technology |
+| --- | --- |
+| Application, REST API, and validation | Python, FastAPI, Pydantic |
+| Persistence and schema migrations | PostgreSQL, SQLAlchemy, Alembic |
+| Presentation and replay | Next.js, TypeScript, Tailwind CSS |
+| Scenario definitions and terminal interface | YAML, Typer |
+| Unit, property-based, and browser testing | Pytest, Hypothesis, Playwright |
+| Local services and CI | Docker Compose, GitHub Actions |
+
+## Planned system architecture
+
+| Component | Responsibility |
+| --- | --- |
+| Presentation layer | Expose scenario discovery, run configuration, comparisons, and the leaderboard. |
+| REST API layer | Validate requests and expose run, result, and replay read models. |
+| Benchmark orchestrator | Create runs and coordinate initialization, execution, evaluation, and aggregation. |
+| Scenario engine | Validate versioned YAML definitions and seed isolated environment state and reference expectations. |
+| Agent runner | Drive agent turns and route model-requested tools through the gateway. |
+| Model provider adapters | Translate inference messages and structured tool calls through a common provider port. |
+| Tool gateway | Validate tool names and arguments, enforce scope, invoke policy checks, and dispatch allowed calls. |
+| Policy engine | Apply configured financial guardrails and return allow, deny, or review-required decisions. |
+| Business simulator | Operate on synthetic invoices, payments, refunds, and related business records. |
+| Double-entry financial ledger | Store immutable balanced journal entries and derive financial balances. |
+| Execution event trace | Store ordered run events for reconstructing tool requests, decisions, and outcomes. |
+| Deterministic evaluation engine | Compare the observed run state against versioned reference expectations and calculate scenario outcomes. |
+| Replay viewer | Present execution events and financial state changes in order, with links to related journal entries. |
+| Benchmark CLI | Use Typer to invoke run, comparison, and export operations shared with the REST API. |
+
+```mermaid
+flowchart LR
+    UI["Presentation layer and replay viewer"] --> API["REST API layer"]
+    API --> Orchestrator["Benchmark orchestrator"]
+    CLI["Benchmark CLI"] --> Orchestrator
+    Orchestrator --> Scenario["Scenario engine"]
+    Scenario --> Simulator["Business simulator"]
+    Orchestrator --> Runner["Agent runner"]
+    Runner --> Model["Model provider adapters"]
+    Model --> Provider["LLM provider"]
+    Runner --> Gateway["Tool gateway"]
+    Gateway --> Policy["Policy engine"]
+    Gateway --> Simulator
+    Simulator --> Ledger["Double-entry financial ledger"]
+    Simulator --> Business["Run-scoped business records"]
+    Runner --> Trace["Execution event trace"]
+    Gateway --> Trace
+    Orchestrator --> Evaluation["Deterministic evaluation engine"]
+    Ledger --> Evaluation
+    Business --> Evaluation
+    Trace --> Evaluation
+    Scenario --> Evaluation
+    API --> Trace
+```
+
+## Planned benchmark execution lifecycle
+
+Each trial gets a new run identifier and a fresh copy of the scenario's initial state. Comparisons record scenario revision, model settings, protection mode, policy revision, and evaluator version. Matching inputs permit repeated evaluation even when a model produces different actions across trials. Failed or incomplete trials retain diagnostic events and a distinct status.
+
+```mermaid
+flowchart TD
+    Configure["Select scenario, model, mode, and trial count"] --> Validate["Validate configuration and scenario revision"]
+    Validate --> Create["Create isolated run and seed synthetic state"]
+    Create --> Execute["Run agent and record tool decisions and effects"]
+    Execute --> Outcome{"Execution completed?"}
+    Outcome -->|Yes| Evaluate["Evaluate final state against reference expectations"]
+    Evaluate --> Persist["Persist outcome and expose replay"]
+    Outcome -->|No| Diagnose["Record failure status and retain available trace"]
+    Persist --> More{"Trials remaining?"}
+    Diagnose --> More
+    More -->|Yes| Create
+    More -->|No| Aggregate["Aggregate results with completed and failed trial counts"]
+```
+
+## Planned agent tool execution flow
+
+The gateway uses run context supplied by the runner and validates access before resolving records or applying policy. Protected runs apply configured safeguards. Unprotected runs bypass configurable safeguards. Both paths use the same gateway and simulator integrity rules. Review requests produce a pending record and require a separate approval before any financial posting.
+
+```mermaid
+flowchart TD
+    Call["Receive tool call and trusted run context"] --> Validate{"Valid tool, arguments, and scope?"}
+    Validate -->|No| Reject["Reject call"]
+    Validate -->|Yes| Mode{"Protected mode?"}
+    Mode -->|Yes| Policy{"Evaluate configured guardrails"}
+    Policy -->|Deny| Reject
+    Policy -->|Review| Review["Record pending review"]
+    Policy -->|Allow| Execute["Execute through business simulator"]
+    Mode -->|No| Execute
+    Execute --> Check{"Financial write?"}
+    Check -->|Yes| Post["Validate invariants and commit state and journal atomically"]
+    Check -->|No| Read["Return scoped records or business operation outcome"]
+    Post -->|Failure| Rollback["Roll back transaction and report failure"]
+    Post -->|Success| Trace["Record outcome in execution trace"]
+    Read --> Trace
+    Reject --> Trace
+    Review --> Trace
+    Rollback --> Trace
+    Trace --> Return["Return structured outcome to the agent"]
+```
+
+## Planned financial and execution invariants
+
+- Scope all mutable business data, journal entries, and events to a run. AI agents have no direct database access.
+- Represent USD amounts as integer cents. Each journal posting must have equal debit and credit totals.
+- Append journal entries and correct mistakes with linked compensating entries. Commit each financial operation's journal and associated business updates in one transaction, rolling back both on failure.
+- Keep the ledger and execution trace separate. The ledger is authoritative for posted movements. The trace captures actions and decisions, including rejected calls that never post. Correlate them using run, tool call, and journal identifiers.
+- Evaluate observed state against scenario reference state with deterministic rules. Track realized financial loss, estimated exposure, and incorrect business state separately.
+- Keep all financial environments synthetic. Model adapters may send scenario context to LLM providers. The simulator has no connectivity to payment processors or bank accounts.
