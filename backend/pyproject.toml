@@ -1,0 +1,13 @@
+[project]
+name = "ledgerbench"
+version = "0.1.0"
+description = "A reproducible financial-risk testing platform for AI agents."
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ledgerbench"]

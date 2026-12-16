@@ -42,7 +42,26 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.1 (Repository initialization), is in progress. The repository contains the planned structure and foundational documentation. Application implementation and benchmark execution are future roadmap work. Licensing is pending confirmation.
+Phase 1, Subphase 1.2 (Python environment), is in progress. The repository contains the project scaffolding, foundational documentation, and Python package setup. Application implementation and benchmark execution are future roadmap work. Licensing is pending confirmation.
+
+## Local Development Setup
+
+Prerequisites are Git, Python 3.12, and uv. Use PowerShell to install uv on Windows.
+
+```powershell
+python -m pip install uv
+```
+
+From the repository root, initialize the backend environment and verify the Python version and package import.
+
+```powershell
+cd backend
+uv sync --locked
+uv run --locked python --version
+uv run --locked python -c "import ledgerbench; print('LedgerBench package initialized successfully')"
+```
+
+uv resolves dependencies, synchronizes the environment, and installs the backend package with one tool. It creates `backend/.venv` to keep project packages separate from the system Python and other projects. Commit `backend/uv.lock` so contributors can synchronize the same resolved project dependencies. Git excludes `backend/.venv` because it contains generated, machine-specific files that uv can recreate locally.
 
 ## Documentation
 
