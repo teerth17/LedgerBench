@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.2 (Python environment), is in progress. The repository contains the project scaffolding, foundational documentation, and Python package setup. Application implementation and benchmark execution are future roadmap work. Licensing is pending confirmation.
+Phase 1, Subphase 1.3 (FastAPI application), is in progress. The backend serves a versioned liveness endpoint and generated API documentation. Benchmark execution is future roadmap work. Licensing is pending confirmation.
 
 ## Local Development Setup
 
@@ -62,6 +62,34 @@ uv run --locked python -c "import ledgerbench; print('LedgerBench package initia
 ```
 
 uv resolves dependencies, synchronizes the environment, and installs the backend package with one tool. It creates `backend/.venv` to keep project packages separate from the system Python and other projects. Commit `backend/uv.lock` so contributors can synchronize the same resolved project dependencies. Git excludes `backend/.venv` because it contains generated, machine-specific files that uv can recreate locally.
+
+### Run the API locally
+
+After `uv sync --locked`, start the development server from `backend`.
+
+```powershell
+uv run --locked uvicorn ledgerbench.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+| Local URL | Purpose |
+| --- | --- |
+| [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health) | Application liveness |
+| [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) | Swagger UI |
+| [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc) | ReDoc |
+| [http://127.0.0.1:8000/openapi.json](http://127.0.0.1:8000/openapi.json) | OpenAPI specification |
+
+The health endpoint verifies only that the application can respond to HTTP requests. It returns HTTP 200 with this JSON under the default settings.
+
+```json
+{
+  "status": "healthy",
+  "service": "ledgerbench",
+  "version": "0.1.0",
+  "environment": "development"
+}
+```
+
+Press Ctrl+C in the server terminal to stop it. From `backend`, run the smoke tests with `uv run --locked python -m unittest discover -s tests -v`.
 
 ## Documentation
 

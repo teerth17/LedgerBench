@@ -3,7 +3,12 @@ name = "ledgerbench"
 version = "0.1.0"
 description = "A reproducible financial-risk testing platform for AI agents."
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = [
+    "fastapi>=0.168.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "uvicorn>=0.57.0",
+]
 
 [build-system]
 requires = ["hatchling==1.27.0"]
