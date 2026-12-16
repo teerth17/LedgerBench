@@ -5,15 +5,15 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 0 of 10 |
-| Subphases complete | 2/60 (3.33%) |
-| In progress | 1.3 FastAPI application |
-| Pending | 58 subphases |
+| Subphases complete | 4/60 (6.67%) |
+| Next subphase | 1.5 Database integration |
+| Pending | 56 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
 ## Phase 1 — Project Foundation
 
-**Progress** — 2/6 subphases complete
+**Progress** — 4/6 subphases complete (66.67%)
 
 **Objective** — Establish the repository, development environment, application shell, and local test workflow.
 
@@ -23,10 +23,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 1.2 Python environment
   - **Scope** — Define the supported Python version and reproducible dependency setup.
   - **Local verification** — Create the environment from the documented instructions and check the interpreter version.
-- [ ] 1.3 FastAPI application **IN PROGRESS**
+- [x] 1.3 FastAPI application
   - **Scope** — Create the application entry point and a health endpoint.
   - **Local verification** — Start the application locally and request the health endpoint.
-- [ ] 1.4 PostgreSQL setup
+- [x] 1.4 PostgreSQL setup
   - **Scope** — Define the local PostgreSQL service and configuration.
   - **Local verification** — Start PostgreSQL locally and confirm it accepts connections.
 - [ ] 1.5 Database integration

@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.3 (FastAPI application), is in progress. The backend serves a versioned liveness endpoint and generated API documentation. Benchmark execution is future roadmap work. Licensing is pending confirmation.
+Phase 1, Subphase 1.4 (PostgreSQL setup), is in progress. The backend serves a versioned liveness endpoint and generated API documentation. A separate Compose service provides PostgreSQL for local development. Benchmark execution is future roadmap work. Licensing is pending confirmation.
 
 ## Local Development Setup
 
@@ -90,6 +90,40 @@ The health endpoint verifies only that the application can respond to HTTP reque
 ```
 
 Press Ctrl+C in the server terminal to stop it. From `backend`, run the smoke tests with `uv run --locked python -m unittest discover -s tests -v`.
+
+### Run PostgreSQL locally
+
+Install Docker Desktop or Docker Engine with Docker Compose v2 and start the Docker Engine. Run the following commands from the repository root.
+
+If you do not already have a local `.env` file, copy the template and set `POSTGRES_PASSWORD` in `.env` to a nonempty local development password.
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Git ignores `.env` so local credentials stay outside version control. The committed `.env.example` lists the settings and defaults for each developer.
+
+```powershell
+docker compose up -d postgres
+docker compose ps
+docker compose logs postgres
+docker compose exec postgres psql -U ledgerbench -d ledgerbench
+```
+
+Use these defaults to connect from the host. If you change the database or user in `.env`, use the corresponding values in the `psql` command.
+
+| Setting | Default |
+| --- | --- |
+| Host | `127.0.0.1` |
+| Port | `5433` |
+| Database | `ledgerbench` |
+| User | `ledgerbench` |
+
+The host uses port `5433` to avoid a conflict with PostgreSQL installations listening on `5432`. Change `POSTGRES_PORT` in `.env` to choose another host port. Inside Docker, PostgreSQL still listens on its standard port `5432`. The published port binds to loopback so it is available to clients on the host. The container health check uses `pg_isready` to report server availability. Use an authenticated TCP query to verify credentials separately.
+
+PostgreSQL stores data in the `postgres_data` named volume so it survives container restarts and recreation. Stop PostgreSQL with `docker compose stop postgres`. Use `docker compose down` to remove the project containers and network while retaining the data. Avoid `docker compose down -v` in normal development because it deletes the database volume and its contents.
+
+FastAPI and PostgreSQL run independently. Database integration is scheduled for Subphase 1.5.
 
 ## Documentation
 
