@@ -6,7 +6,7 @@
 | --- | --- |
 | Phases complete | 0 of 10 |
 | Subphases complete | 2/60 (3.33%) |
-| Next subphase | 1.3 FastAPI application |
+| In progress | 1.3 FastAPI application |
 | Pending | 58 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
@@ -23,7 +23,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 1.2 Python environment
   - **Scope** — Define the supported Python version and reproducible dependency setup.
   - **Local verification** — Create the environment from the documented instructions and check the interpreter version.
-- [ ] 1.3 FastAPI application
+- [ ] 1.3 FastAPI application **IN PROGRESS**
   - **Scope** — Create the application entry point and a health endpoint.
   - **Local verification** — Start the application locally and request the health endpoint.
 - [ ] 1.4 PostgreSQL setup
