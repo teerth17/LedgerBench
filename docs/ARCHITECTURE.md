@@ -46,7 +46,19 @@ The default USD chart contains 16 accounts for the simulation.
 
 Initialize the chart while the run is queued or initializing. The service locks the benchmark run with `SELECT FOR UPDATE` and reads its fresh state before looking up default accounts. It preserves matching records, inserts only missing defaults, and rejects conflicts before staging new accounts. Repeated initialization while the run is eligible returns the same default account UUIDs. The caller's transaction controls commit and rollback. The account repository scopes each lookup by run ID, and the database enforces unique codes per run and restricts deletion of a run that owns accounts.
 
-The unique `(run_id, id)` key supports future journal entry foreign keys that include the owning run ID. Account rows store classification and configuration. Journal entries and derived balances are scheduled for later subphases.
+The unique `(run_id, id)` key supports the journal entry foreign key that includes the owning run ID. Account rows store classification and configuration. Derived balances are scheduled for a later subphase.
+
+## Implemented journal database schema
+
+A journal transaction is a header for one simulated financial event. It records the run, event type, actor, description, USD currency, UTC creation time, and optional tool call and idempotency identifiers. A journal entry is one numbered debit or credit line on that header. It references one account and stores an amount as positive integer cents in a PostgreSQL `BIGINT`. The header stores neither aggregate debit and credit totals nor an account balance. Account balances will be derived from journal entries.
+
+In double-entry accounting, each completed transaction has equal total debits and credits. A simple journal transaction has two lines, for example a 1,250-cent debit to Accounts Receivable and a 1,250-cent credit to Sales Revenue. A compound transaction has more than two lines, for example a 10,000-cent debit to Accounts Receivable and credits of 7,500 cents to Sales Revenue and 2,500 cents to Subscription Revenue.
+
+The transaction's run references `benchmark_runs`. Each entry uses composite foreign keys `(run_id, transaction_id)` and `(run_id, account_id)` to reference the transaction and the account in that same run. The foreign keys restrict deletion of referenced records. Journal ORM relationships provide read-only navigation so writing a line requires explicit IDs. Lines load in line-number order. The database checks valid enum values, positive amounts and line numbers, nonblank text, USD header currency, and unique line numbers per run and transaction. The optional identifiers are stored as metadata. Idempotency enforcement belongs to the policy engine.
+
+The transaction index on `(run_id, created_at)` supports chronological run queries. The entry index on `(run_id, account_id)` supports account lookups and foreign-key checks. The unique `(run_id, transaction_id, line_number)` key also serves transaction line lookups.
+
+This subphase establishes structural integrity. Direct row inserts can leave a transaction incomplete or unbalanced. Subphase 2.4 will validate the minimum entry count, require debit and credit sides, compare total debits and credits, and post a header and its entries atomically. That subphase will also evaluate and implement deferred database validation for the complete transaction. Journal data is designed to be append-only financial history. Full append-only enforcement and reversal operations are scheduled for later subphases.
 
 ## Planned technology stack
 
