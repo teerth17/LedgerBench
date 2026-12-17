@@ -1,0 +1,19 @@
+name: ledgerbench-test
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ledgerbench_test
+      POSTGRES_USER: ledgerbench_test
+      POSTGRES_PASSWORD: ${LEDGERBENCH_TEST_POSTGRES_PASSWORD:?Set a test-only PostgreSQL password}
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+    ports:
+      - "127.0.0.1:${LEDGERBENCH_TEST_POSTGRES_PORT:-5434}:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "ledgerbench_test", "-d", "ledgerbench_test"]
+      interval: 2s
+      timeout: 5s
+      retries: 20
