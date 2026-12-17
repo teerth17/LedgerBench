@@ -38,18 +38,24 @@ class JournalTransactionRead(JournalTransactionCreate):
 
     id: UUID
     created_at: AwareDatetime
+    sealed: bool
 
 
-class JournalEntryCreate(BaseModel):
-    """Structural input for one line with explicit same-run references."""
+class JournalPostingLine(BaseModel):
+    """Account, direction, and exact cents for an individual line."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", revalidate_instances="always")
 
-    run_id: UUID
-    transaction_id: UUID
     account_id: UUID
     entry_type: JournalEntryType
     amount_cents: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
+
+
+class JournalEntryCreate(JournalPostingLine):
+    """Structural input with explicit ownership and ordering."""
+
+    run_id: UUID
+    transaction_id: UUID
     line_number: Annotated[int, Field(strict=True, gt=0, le=2**31 - 1)]
 
 
@@ -59,3 +65,18 @@ class JournalEntryRead(JournalEntryCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+
+
+class JournalPostingRequest(JournalTransactionCreate):
+    """A complete journal posting in caller-supplied line order."""
+
+    model_config = ConfigDict(revalidate_instances="always")
+
+    lines: Annotated[tuple[JournalPostingLine, ...], Field(min_length=2, max_length=2**31 - 1)]
+
+
+class JournalPostingResult(BaseModel):
+    """Snapshot of a sealed journal still within the caller's transaction."""
+
+    transaction: JournalTransactionRead
+    entries: tuple[JournalEntryRead, ...]

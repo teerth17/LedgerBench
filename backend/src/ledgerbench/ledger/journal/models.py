@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     DateTime,
     Enum,
@@ -19,6 +20,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    false,
     func,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -90,6 +92,8 @@ class JournalTransaction(Base):
         default=lambda: datetime.now(UTC),
         server_default=func.now(),
     )
+
+    sealed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     run: Mapped[BenchmarkRun] = relationship(viewonly=True)
     entries: Mapped[list[JournalEntry]] = relationship(

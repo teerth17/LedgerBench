@@ -145,6 +145,7 @@ def test_read_schemas_serialize_orm_rows():
         **JournalTransactionCreate(**HEADER).model_dump(),
         id=uuid4(),
         created_at=datetime(2026, 1, 1, tzinfo=UTC),
+        sealed=False,
     )
     line = JournalEntry(
         **JournalEntryCreate(**(LINE | {"transaction_id": header.id})).model_dump(),

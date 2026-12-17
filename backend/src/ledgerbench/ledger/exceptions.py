@@ -24,3 +24,20 @@ class InvalidRunAccountInitializationError(ValueError):
         super().__init__(
             f"Cannot initialize the chart for benchmark run {run_id} in state {status}"
         )
+
+
+class InvalidJournalPostingError(ValueError):
+    """A journal request or its persistence failed."""
+
+
+class UnbalancedJournalTransactionError(InvalidJournalPostingError):
+    """The posting does not have equal debit and credit totals."""
+
+
+class InvalidJournalAccountError(InvalidJournalPostingError):
+    """A posting account is unavailable in the requested run or currency."""
+
+
+class InvalidRunPostingStatusError(InvalidJournalPostingError):
+    def __init__(self, run_id: UUID, status: RunStatus) -> None:
+        super().__init__(f"Cannot post a journal for benchmark run {run_id} in state {status}")

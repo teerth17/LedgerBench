@@ -218,11 +218,11 @@ def test_line_number_is_unique_within_each_transaction(journal_context):
 @pytest.mark.parametrize(
     ("parent", "constraint"),
     [
-        ("header", "fk_journal_entries_run_transaction"),
+        ("header", "journal_header_immutable"),
         ("account", "fk_journal_entries_run_account"),
     ],
 )
-def test_restricts_deleting_a_header_or_account_referenced_by_a_line(
+def test_protects_deleting_a_header_or_account_referenced_by_a_line(
     journal_context, parent, constraint
 ):
     session, header, chart = journal_context
