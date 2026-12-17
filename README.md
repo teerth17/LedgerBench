@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.6 (Testing and CI foundation), is in progress. The backend serves liveness and database readiness endpoints, uses Alembic for PostgreSQL migrations, and has unit and PostgreSQL integration tests. Benchmark execution is future roadmap work. Licensing is pending confirmation.
+Phase 1 is complete. Phase 2, Subphase 2.1 (Run isolation model), is in progress. The backend persists an independent record and UUID for each benchmark run and enforces its lifecycle. Matching scenario and model settings can be used for multiple runs without sharing lifecycle state. Run persistence is internal. Benchmark execution, financial records, and run APIs are future roadmap work. Licensing is pending confirmation.
 
 ## Local Development Setup
 
@@ -153,7 +153,7 @@ With valid database settings, FastAPI starts even if PostgreSQL is stopped. Live
 
 The SQLAlchemy engine owns the connection pool and reuses connections across requests. Each database session manages its own transaction and releases its connection when closed. Code that changes data must explicitly commit at its transaction boundary. Closing a session rolls back unfinished work. FastAPI disposes the engine at shutdown.
 
-Alembic tracks applied revisions and owns schema changes. Run migrations separately so database schema changes are explicit and repeatable. Application startup opens no database connection and creates no tables. The baseline creates only Alembic's revision-tracking table.
+Alembic tracks applied revisions and owns schema changes. Run migrations separately so database schema changes are explicit and repeatable. Application startup opens no database connection and creates no tables. The baseline creates Alembic's revision-tracking table. The next revision creates the benchmark runs table.
 
 From the repository root, stop or restart only the LedgerBench database with these commands.
 
@@ -199,7 +199,7 @@ uv run --locked pytest -m integration
 uv run --locked pytest --cov=ledgerbench --cov-report=term-missing
 ```
 
-The suite requires the explicit test URL and checks the database and role before applying the Alembic baseline or testing rollback. A plain `pytest` run reports integration tests as skipped when the URL is absent. Explicit integration runs fail with a configuration message in that case. For unit-only coverage, add `-m "not integration"` to the coverage command.
+The suite requires the explicit test URL and checks the database and role before applying Alembic migrations or testing rollback. A plain `pytest` run reports integration tests as skipped when the URL is absent. Explicit integration runs fail with a configuration message in that case. For unit-only coverage, add `-m "not integration"` to the coverage command.
 
 From the repository root, remove the test container and clear the test settings from your shell.
 
@@ -215,7 +215,7 @@ The [backend CI workflow](.github/workflows/backend-ci.yml) runs on pull request
 
 ## Documentation
 
-- [Planned architecture](docs/ARCHITECTURE.md)
+- [Architecture](docs/ARCHITECTURE.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Use cases and initial scenarios](docs/USE_CASES.md)
 - [Development roadmap](ROADMAP.md)
