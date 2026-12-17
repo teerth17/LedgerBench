@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.4 (PostgreSQL setup), is in progress. The backend serves a versioned liveness endpoint and generated API documentation. A separate Compose service provides PostgreSQL for local development. Benchmark execution is future roadmap work. Licensing is pending confirmation.
+Phase 1, Subphase 1.5 (Database integration), is in progress. The backend serves liveness and database readiness endpoints and uses Alembic for PostgreSQL migrations. Benchmark execution is future roadmap work. Licensing is pending confirmation.
 
 ## Local Development Setup
 
@@ -123,7 +123,44 @@ The host uses port `5433` to avoid a conflict with PostgreSQL installations list
 
 PostgreSQL stores data in the `postgres_data` named volume so it survives container restarts and recreation. Stop PostgreSQL with `docker compose stop postgres`. Use `docker compose down` to remove the project containers and network while retaining the data. Avoid `docker compose down -v` in normal development because it deletes the database volume and its contents.
 
-FastAPI and PostgreSQL run independently. Database integration is scheduled for Subphase 1.5.
+### Integrate the API with PostgreSQL
+
+Set a local `POSTGRES_PASSWORD` in the repository root `.env` using the setup above. FastAPI and Alembic read the same `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_PORT` settings as Compose. Process environment variables take precedence over `.env`. The backend connects to `127.0.0.1` by default. Set `POSTGRES_HOST` if the database is on a different host. Use the published host port `5433` for local development so the backend reaches the LedgerBench container alongside other PostgreSQL installations.
+
+From the repository root, start PostgreSQL and check its status.
+
+```powershell
+docker compose up -d postgres
+docker compose ps
+```
+
+Once PostgreSQL reports healthy, apply migrations explicitly and start FastAPI.
+
+```powershell
+cd backend
+uv sync --locked
+uv run --locked alembic upgrade head
+uv run --locked alembic current
+uv run --locked uvicorn ledgerbench.main:app --host 127.0.0.1 --port 8000
+```
+
+| Local URL | What it checks |
+| --- | --- |
+| [http://127.0.0.1:8000/api/v1/health](http://127.0.0.1:8000/api/v1/health) | Application liveness. Returns HTTP 200 while the API is running. |
+| [http://127.0.0.1:8000/api/v1/ready](http://127.0.0.1:8000/api/v1/ready) | Database readiness. Returns HTTP 200 when PostgreSQL can execute `SELECT 1` and HTTP 503 when connectivity is unavailable. |
+
+With valid database settings, FastAPI starts even if PostgreSQL is stopped. Liveness continues to return HTTP 200, and readiness recovers after PostgreSQL returns without restarting FastAPI. Missing or invalid settings prevent startup and identify the affected `POSTGRES_` keys.
+
+The SQLAlchemy engine owns the connection pool and reuses connections across requests. Each database session manages its own transaction and releases its connection when closed. Code that changes data must explicitly commit at its transaction boundary. Closing a session rolls back unfinished work. FastAPI disposes the engine at shutdown.
+
+Alembic tracks applied revisions and owns schema changes. Run migrations separately so database schema changes are explicit and repeatable. Application startup opens no database connection and creates no tables. The baseline creates only Alembic's revision-tracking table.
+
+From the repository root, stop or restart only the LedgerBench database with these commands.
+
+```powershell
+docker compose stop postgres
+docker compose up -d --wait --wait-timeout 90 postgres
+```
 
 ## Documentation
 

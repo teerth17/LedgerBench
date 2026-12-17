@@ -5,15 +5,15 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 0 of 10 |
-| Subphases complete | 4/60 (6.67%) |
-| Next subphase | 1.5 Database integration |
-| Pending | 56 subphases |
+| Subphases complete | 5/60 (8.33%) |
+| Next subphase | 1.6 Testing and CI foundation |
+| Pending | 55 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
 ## Phase 1 — Project Foundation
 
-**Progress** — 4/6 subphases complete (66.67%)
+**Progress** — 5/6 subphases complete (83.33%)
 
 **Objective** — Establish the repository, development environment, application shell, and local test workflow.
 
@@ -29,7 +29,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 1.4 PostgreSQL setup
   - **Scope** — Define the local PostgreSQL service and configuration.
   - **Local verification** — Start PostgreSQL locally and confirm it accepts connections.
-- [ ] 1.5 Database integration
+- [x] 1.5 Database integration
   - **Scope** — Add SQLAlchemy session management and Alembic migration setup.
   - **Local verification** — Apply and roll back the initial migration on a local test database.
 - [ ] 1.6 Testing and CI foundation

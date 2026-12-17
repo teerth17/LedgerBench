@@ -1,0 +1,44 @@
+"""Run LedgerBench migrations using the shared ORM metadata."""
+
+from alembic import context
+from sqlalchemy import create_engine
+from sqlalchemy.pool import NullPool
+
+from ledgerbench.core.config import load_database_settings
+from ledgerbench.db.base import Base
+from ledgerbench.db.engine import CONNECT_TIMEOUT_SECONDS, build_database_url
+
+
+def run_migrations_offline() -> None:
+    """Generate PostgreSQL migration SQL without a connection."""
+    context.configure(
+        dialect_name="postgresql",
+        target_metadata=Base.metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
+
+
+def run_migrations_online() -> None:
+    """Apply migrations through a short-lived, unpooled connection."""
+    engine = create_engine(
+        build_database_url(load_database_settings()),
+        poolclass=NullPool,
+        connect_args={"connect_timeout": CONNECT_TIMEOUT_SECONDS},
+        hide_parameters=True,
+    )
+    try:
+        with engine.connect() as connection:
+            context.configure(connection=connection, target_metadata=Base.metadata)
+            with context.begin_transaction():
+                context.run_migrations()
+    finally:
+        engine.dispose()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()

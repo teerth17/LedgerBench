@@ -14,10 +14,12 @@ from unittest.mock import patch
 
 import uvicorn
 from fastapi import FastAPI
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
-from ledgerbench.core.config import Settings
+from ledgerbench.core.config import DatabaseSettings, Settings
 from ledgerbench.main import create_app
+
+TEST_DATABASE = DatabaseSettings(_env_file=None, password=SecretStr("synthetic"))
 
 
 @contextmanager
@@ -54,7 +56,7 @@ def request(port: int, method: str, path: str) -> tuple[int, bytes]:
 class ApplicationTests(unittest.TestCase):
     def test_default_http_contract(self) -> None:
         with patch.dict(os.environ, {}, clear=True):
-            app = create_app(Settings())
+            app = create_app(Settings(), database_settings=TEST_DATABASE)
 
         with running_server(app) as port:
             status, body = request(port, "GET", "/api/v1/health")
@@ -96,7 +98,7 @@ class ApplicationTests(unittest.TestCase):
         with patch.dict(os.environ, {"LEDGERBENCH_ENVIRONMENT": "testing"}, clear=True):
             settings = Settings(app_name="LedgerBench Test", service_name="test-service")
 
-        app = create_app(settings)
+        app = create_app(settings, database_settings=TEST_DATABASE)
         self.assertIs(app.state.settings, settings)
         self.assertEqual(app.title, "LedgerBench Test")
         with running_server(app) as port:
