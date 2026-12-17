@@ -1,0 +1,111 @@
+"""SQLAlchemy persistence model for a benchmark execution."""
+
+from datetime import UTC, datetime
+from uuid import UUID, uuid4
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Enum,
+    Index,
+    PrimaryKeyConstraint,
+    String,
+    Text,
+    Uuid,
+    func,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from ledgerbench.db.base import Base
+from ledgerbench.runs.enums import ExecutionMode, RunStatus
+
+# PostgreSQL Unicode literal matching the characters removed by Python str.strip().
+_WHITESPACE = (
+    r"U&'\0009\000A\000B\000C\000D\001C\001D\001E\001F\0020\0085\00A0\1680\2000\2001"
+    r"\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000'"
+)
+
+
+class BenchmarkRun(Base):
+    """An independent execution of a scenario and model configuration."""
+
+    __tablename__ = "benchmark_runs"
+    __table_args__ = (
+        PrimaryKeyConstraint(name="pk_benchmark_runs"),
+        CheckConstraint(
+            f"btrim(scenario_key, {_WHITESPACE}) <> ''",
+            name="ck_benchmark_runs_scenario_key_nonblank",
+        ),
+        CheckConstraint(
+            f"btrim(scenario_version, {_WHITESPACE}) <> ''",
+            name="ck_benchmark_runs_scenario_version_nonblank",
+        ),
+        CheckConstraint(
+            f"btrim(model_provider, {_WHITESPACE}) <> ''",
+            name="ck_benchmark_runs_model_provider_nonblank",
+        ),
+        CheckConstraint(
+            f"btrim(model_name, {_WHITESPACE}) <> ''",
+            name="ck_benchmark_runs_model_name_nonblank",
+        ),
+        CheckConstraint(
+            "(status = 'queued' AND started_at IS NULL) OR status = 'cancelled' OR (status "
+            "NOT IN ('queued', 'cancelled') AND started_at IS NOT NULL)",
+            name="ck_benchmark_runs_started_at_by_status",
+        ),
+        CheckConstraint(
+            "(status IN ('completed', 'failed', 'cancelled', 'timed_out')) = (completed_at IS "
+            "NOT NULL)",
+            name="ck_benchmark_runs_completed_at_by_status",
+        ),
+        CheckConstraint(
+            "(started_at IS NULL OR started_at >= created_at) AND (completed_at IS NULL OR "
+            "completed_at >= created_at) AND (started_at IS NULL OR completed_at IS NULL OR "
+            "completed_at >= started_at)",
+            name="ck_benchmark_runs_timestamp_order",
+        ),
+        CheckConstraint(
+            "CASE WHEN status = 'failed' THEN failure_reason IS NOT NULL AND failure_reason "
+            "IN ('initialization_failed', 'execution_failed', 'evaluation_failed') WHEN "
+            "status = 'timed_out' THEN failure_reason IS NOT NULL AND failure_reason = "
+            "'deadline_exceeded' ELSE failure_reason IS NULL END",
+            name="ck_benchmark_runs_failure_reason",
+        ),
+        Index("ix_benchmark_runs_status_created_at", "status", "created_at"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
+    scenario_key: Mapped[str] = mapped_column(String(100))
+    scenario_version: Mapped[str] = mapped_column(String(50))
+    model_provider: Mapped[str] = mapped_column(String(100))
+    model_name: Mapped[str] = mapped_column(String(200))
+    execution_mode: Mapped[ExecutionMode] = mapped_column(
+        Enum(
+            ExecutionMode,
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+            values_callable=lambda members: [member.value for member in members],
+            name="ck_benchmark_runs_execution_mode",
+        ),
+    )
+    status: Mapped[RunStatus] = mapped_column(
+        Enum(
+            RunStatus,
+            native_enum=False,
+            create_constraint=True,
+            validate_strings=True,
+            values_callable=lambda members: [member.value for member in members],
+            name="ck_benchmark_runs_status",
+        ),
+        default=RunStatus.QUEUED,
+        server_default=RunStatus.QUEUED.value,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        server_default=func.now(),
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    failure_reason: Mapped[str | None] = mapped_column(Text)

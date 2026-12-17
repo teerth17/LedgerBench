@@ -4,16 +4,18 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 0 of 10 |
-| Subphases complete | 5/60 (8.33%) |
-| In progress | 1.6 Testing and CI foundation |
-| Pending | 54 subphases |
+| Phases complete | 1 of 10 |
+| Subphases complete | 6/60 (10%) |
+| In progress | Phase 2, Subphase 2.1 — Run isolation model |
+| Pending | 53 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
 ## Phase 1 — Project Foundation
 
-**Progress** — 5/6 subphases complete (83.33%)
+**Progress** — 6/6 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Establish the repository, development environment, application shell, and local test workflow.
 
@@ -32,7 +34,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 1.5 Database integration
   - **Scope** — Add SQLAlchemy session management and Alembic migration setup.
   - **Local verification** — Apply and roll back the initial migration on a local test database.
-- [ ] 1.6 Testing and CI foundation **IN PROGRESS**
+- [x] 1.6 Testing and CI foundation
   - **Scope** — Configure Pytest and a GitHub Actions workflow for baseline checks.
   - **Local verification** — Run the foundation checks locally using the same commands as CI.
 
@@ -42,7 +44,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 **Objective** — Build a run-scoped double-entry ledger with enforceable financial invariants.
 
-- [ ] 2.1 Run isolation model
+- [ ] 2.1 Run isolation model **IN PROGRESS**
   - **Scope** — Define run ownership for financial state.
   - **Local verification** — Verify that a run cannot read or write another run's records.
 - [ ] 2.2 Chart of accounts

@@ -1,6 +1,23 @@
-# Planned architecture
+# LedgerBench architecture
 
 LedgerBench is planned as a modular monolith using Ports and Adapters. Domain services own financial and benchmark rules. Interfaces for model inference, persistence, and scenario loading allow the application to use adapter implementations without coupling the domain to them.
+
+## Implemented benchmark run persistence
+
+Each benchmark execution gets a new `BenchmarkRun` UUID. Identical scenario and model identifiers can recur across independent runs. The identifiers are strings in this subphase, and the run record owns its own execution mode, lifecycle status, and UTC timestamps.
+
+| Current state | Allowed next states |
+| --- | --- |
+| Queued | Initializing, cancelled |
+| Initializing | Running, failed, cancelled, timed out |
+| Running | Evaluating, failed, cancelled, timed out |
+| Evaluating | Completed, failed, cancelled, timed out |
+
+Completed, failed, cancelled, and timed-out runs are terminal. Initialization records the start time. Entry into a terminal state records the completion time. A run cancelled while queued has no start time. A new execution creates a new run. Failed and timed-out runs record only fixed failure codes derived from the lifecycle stage.
+
+The service validates states while the repository holds a PostgreSQL `SELECT FOR UPDATE` lock on the target row. The locked query refreshes any existing ORM instance before the service evaluates the transition. The caller owns the transaction. Repository operations flush writes, and the caller commits or rolls back to release the lock. Operations on separate runs can proceed independently.
+
+Every future financial record must belong to a run. Future run-owned tables will include a run UUID that references `benchmark_runs.id`. Relationships between run-owned records will include the run UUID on both sides of the foreign key, backed by run-scoped unique constraints. Services will require the run UUID when resolving or changing related records. This subphase implements run persistence and lifecycle isolation. Financial-record constraints enter with the ledger tables.
 
 ## Planned technology stack
 

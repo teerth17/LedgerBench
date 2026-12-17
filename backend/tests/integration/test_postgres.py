@@ -1,13 +1,11 @@
 """Integration tests against an explicitly configured PostgreSQL test database."""
 
 from contextlib import closing
-from pathlib import Path
 from secrets import token_urlsafe
 from types import SimpleNamespace
 
 import pytest
 from alembic import command
-from alembic.config import Config
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 from fastapi import Request
@@ -22,18 +20,6 @@ from ledgerbench.db.session import create_session_factory, get_db_session
 from ledgerbench.main import create_app
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-def engine(test_database_settings):
-    engine = create_database_engine(test_database_settings)
-    try:
-        with engine.connect() as connection:
-            identity = connection.execute(text("SELECT current_database(), current_user")).one()
-            assert identity == ("ledgerbench_test", "ledgerbench_test")
-        yield engine
-    finally:
-        engine.dispose()
 
 
 def test_authenticated_connectivity(engine, test_database_settings):
@@ -85,24 +71,21 @@ def test_session_rollback_and_pool_release(engine):
             connection.execute(text("DROP TABLE pg_temp.ledgerbench_session_check"))
 
 
-def test_alembic_upgrade_matches_baseline_head(engine, test_database_settings, monkeypatch):
-    settings = test_database_settings
-    for key, value in {
-        "POSTGRES_HOST": settings.host,
-        "POSTGRES_PORT": str(settings.port),
-        "POSTGRES_DB": settings.db,
-        "POSTGRES_USER": settings.user,
-        "POSTGRES_PASSWORD": settings.password.get_secret_value(),
-    }.items():
-        monkeypatch.setenv(key, value)
-
-    config = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
-    head = ScriptDirectory.from_config(config).get_current_head()
-    assert head == "42c071f2b715"
-    command.upgrade(config, "head")
+def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
+    scripts = ScriptDirectory.from_config(alembic_config)
+    head = scripts.get_current_head()
+    assert scripts.get_bases() == ["42c071f2b715"]
+    assert [revision.revision for revision in scripts.walk_revisions()] == [
+        "81e72e5b6b9a",
+        "42c071f2b715",
+    ]
+    command.upgrade(alembic_config, "head")
     with engine.connect() as connection:
         assert MigrationContext.configure(connection).get_current_revision() == head
-        assert inspect(connection).get_table_names(schema="public") == ["alembic_version"]
+        assert set(inspect(connection).get_table_names(schema="public")) == {
+            "alembic_version",
+            "benchmark_runs",
+        }
 
 
 def test_readiness_with_real_database(engine, test_database_settings):
