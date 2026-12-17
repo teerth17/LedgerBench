@@ -58,7 +58,17 @@ The transaction's run references `benchmark_runs`. Each entry uses composite for
 
 The transaction index on `(run_id, created_at)` supports chronological run queries. The entry index on `(run_id, account_id)` supports account lookups and foreign-key checks. The unique `(run_id, transaction_id, line_number)` key also serves transaction line lookups.
 
-This subphase establishes structural integrity. Direct row inserts can leave a transaction incomplete or unbalanced. Subphase 2.4 will validate the minimum entry count, require debit and credit sides, compare total debits and credits, and post a header and its entries atomically. That subphase will also evaluate and implement deferred database validation for the complete transaction. Journal data is designed to be append-only financial history. Full append-only enforcement and reversal operations are scheduled for later subphases.
+## Implemented journal posting
+
+The internal posting service validates the complete request and sums positive integer cents with exact arithmetic. A journal needs at least two lines, with both debit and credit entries and equal totals. The service locks the benchmark run before checking lifecycle eligibility and loading its accounts. Queued and terminal runs cannot post. Runs in `initializing` or `running` can post, including opening balances during initialization. Account IDs must resolve within the run and match the header currency.
+
+The service starts a savepoint, inserts the header and its numbered lines, and seals the header after PostgreSQL checks its balance. Releasing the savepoint keeps the run lock and the posting within the caller's outer transaction. A failure inside the savepoint rolls back only the posting. SQLAlchemy may flush pending caller-owned changes before opening the savepoint. Any error in that preflush belongs to the caller's transaction. The caller commits or rolls back the outer transaction, and an outer rollback also removes an already sealed posting.
+
+A deferred constraint trigger checks the final balance and seal at the outer commit boundary, including for headers inserted through direct SQL. PostgreSQL sums `BIGINT` amounts as exact `numeric` values. Entry insertion locks the header and requires a visible, unsealed header. The only allowed header update is the first seal. Row and truncate triggers reject journal modification or deletion through ordinary database operations. Privileged database administrators can change the schema or disable these triggers. The migration checks historical journals and stops on incomplete or unbalanced records. Compatible history receives the seal marker.
+
+Accounting integrity applies to both protection modes. A balanced posting can represent a financially harmful simulated operation. An account's normal balance describes its classification. Either side can use the account. Tool call IDs and idempotency keys remain audit metadata and can repeat. Business authorization and idempotency policies are later work. Account balance calculation and compensating reversals belong to later subphases.
+
+A simple example is a 1,250-cent debit to Accounts Receivable with a 1,250-cent credit to Sales Revenue. A compound example is a 9,700-cent debit to Cash and a 300-cent debit to Payment Processing Fees with a 10,000-cent credit to Accounts Receivable. These examples illustrate posting rules using synthetic data.
 
 ## Planned technology stack
 

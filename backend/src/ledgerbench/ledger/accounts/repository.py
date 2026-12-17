@@ -1,6 +1,6 @@
 """Ledger account persistence within the caller's session."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from uuid import UUID
 
 from sqlalchemy import select
@@ -41,6 +41,13 @@ class LedgerAccountRepository:
         query = select(LedgerAccount).where(
             LedgerAccount.run_id == run_id,
             LedgerAccount.code.in_(codes),
+        )
+        return self._session.scalars(query).all()
+
+    def get_by_ids(self, run_id: UUID, account_ids: Collection[UUID]) -> Sequence[LedgerAccount]:
+        query = select(LedgerAccount).where(
+            LedgerAccount.run_id == run_id,
+            LedgerAccount.id.in_(account_ids),
         )
         return self._session.scalars(query).all()
 

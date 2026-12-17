@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 1 of 10 |
-| Subphases complete | 9/60 (15%) |
-| Next subphase | Phase 2, Subphase 2.4 — Transaction posting service |
-| Pending | 51 subphases |
+| Subphases complete | 10/60 (16.67%) |
+| Next subphase | Phase 2, Subphase 2.5 — Balance calculation |
+| Pending | 50 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -42,7 +42,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 2 — Financial Ledger Engine
 
-**Progress** — 3/7 subphases complete (42.86%)
+**Progress** — 4/7 subphases complete (57.14%)
 
 **Objective** — Build a run-scoped double-entry ledger with enforceable financial invariants.
 
@@ -55,7 +55,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 2.3 Journal database schema
   - **Scope** — Define journal headers, posting lines, and persistence constraints.
   - **Local verification** — Apply the journal migration and test its constraints.
-- [ ] 2.4 Transaction posting service
+- [x] 2.4 Transaction posting service
   - **Scope** — Post balanced integer-cent entries within an atomic transaction.
   - **Local verification** — Exercise balanced and unbalanced postings and verify rollback on failure.
 - [ ] 2.5 Balance calculation

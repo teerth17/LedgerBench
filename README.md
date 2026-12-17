@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 and Subphases 2.1–2.2 are complete. Phase 2, Subphase 2.3 (Journal database schema), is in progress. The backend persists independent benchmark runs, run-scoped accounts, and the structural journal tables. Transaction posting, derived balances, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phase 1 and Subphases 2.1–2.3 are complete. Phase 2, Subphase 2.4 (Transaction posting service), is in progress. The backend persists run-scoped charts and atomically posts balanced journals through an internal service. Derived balances, compensating reversals, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -50,9 +50,11 @@ Each run can initialize its own 16-account USD chart while queued or initializin
 
 ### Journal database schema
 
-A journal transaction is the header for a simulated financial event. Its entries are numbered debit and credit lines tied to accounts in the same run. A simple double-entry transaction has two lines, and a compound transaction has more than two. The eventual posting rules require equal total debits and credits. Amounts are positive integer cents, and balances will be derived from journal lines.
+A journal transaction is the header for a simulated financial event. Its entries are numbered debit and credit lines tied to accounts in the same run. A simple double-entry transaction has two lines, and a compound transaction has more than two. Posting requires equal total debits and credits. Amounts are positive integer cents, and balances will be derived from journal lines.
 
-The schema enforces same-run references through composite foreign keys, restricts deletion of referenced records, and checks valid types, USD header currency, and unique line numbers. Subphase 2.4 will add whole-transaction validation and atomic posting. Today, direct structural inserts can leave incomplete or unbalanced transactions. Full append-only enforcement and reversals are planned. See the [journal architecture](docs/ARCHITECTURE.md#implemented-journal-database-schema).
+The posting service accepts complete requests for initializing and running benchmarks. It locks the run, checks account ownership and currency, and assembles and seals the journal in a savepoint. The caller controls the outer commit or rollback. PostgreSQL validates the final balance and seal at commit and protects committed journal history from ordinary updates, deletes, truncation, and additional lines.
+
+A simple example pairs a 1,250-cent debit to Accounts Receivable with a 1,250-cent credit to Sales Revenue. A compound example posts 9,700 cents to Cash and 300 cents to Payment Processing Fees as debits, with a 10,000-cent credit to Accounts Receivable. These are illustrative synthetic examples. The same accounting rules apply across protection modes. Authorization and duplicate-operation policy remain separate, and audit idempotency keys can repeat. See the [journal posting architecture](docs/ARCHITECTURE.md#implemented-journal-posting) for transaction and migration details.
 
 ## Local Development Setup
 
