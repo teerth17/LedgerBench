@@ -1,0 +1,72 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ledgerbench_test
+          POSTGRES_USER: ledgerbench_test
+          POSTGRES_PASSWORD: ${{ format('ledgerbench_ci_{0}_{1}', github.run_id, github.run_attempt) }}
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U ledgerbench_test -d ledgerbench_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_DB: ledgerbench_test
+      POSTGRES_USER: ledgerbench_test
+      POSTGRES_HOST: 127.0.0.1
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+      - name: Synchronize dependencies and check the lock
+        run: |
+          uv sync --locked
+          uv lock --check
+      - name: Check lint and formatting
+        run: |
+          uv run --locked ruff check .
+          uv run --locked ruff format --check .
+      - name: Run unit tests
+        run: uv run --locked pytest -m "not integration" --cov=ledgerbench --cov-report=
+      - name: Apply Alembic migrations and run integration tests
+        env:
+          POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
+        run: |
+          export POSTGRES_PASSWORD="ledgerbench_ci_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          export LEDGERBENCH_TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
+          echo "::add-mask::$LEDGERBENCH_TEST_DATABASE_URL"
+          uv run --locked alembic upgrade head
+          uv run --locked pytest -m integration --cov=ledgerbench --cov-append --cov-report=
+      - name: Report combined coverage
+        run: uv run --locked coverage report --show-missing

@@ -6,8 +6,8 @@
 | --- | --- |
 | Phases complete | 0 of 10 |
 | Subphases complete | 5/60 (8.33%) |
-| Next subphase | 1.6 Testing and CI foundation |
-| Pending | 55 subphases |
+| In progress | 1.6 Testing and CI foundation |
+| Pending | 54 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -32,7 +32,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 1.5 Database integration
   - **Scope** — Add SQLAlchemy session management and Alembic migration setup.
   - **Local verification** — Apply and roll back the initial migration on a local test database.
-- [ ] 1.6 Testing and CI foundation
+- [ ] 1.6 Testing and CI foundation **IN PROGRESS**
   - **Scope** — Configure Pytest and a GitHub Actions workflow for baseline checks.
   - **Local verification** — Run the foundation checks locally using the same commands as CI.
 

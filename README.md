@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1, Subphase 1.5 (Database integration), is in progress. The backend serves liveness and database readiness endpoints and uses Alembic for PostgreSQL migrations. Benchmark execution is future roadmap work. Licensing is pending confirmation.
+Phase 1, Subphase 1.6 (Testing and CI foundation), is in progress. The backend serves liveness and database readiness endpoints, uses Alembic for PostgreSQL migrations, and has unit and PostgreSQL integration tests. Benchmark execution is future roadmap work. Licensing is pending confirmation.
 
 ## Local Development Setup
 
@@ -89,7 +89,7 @@ The health endpoint verifies only that the application can respond to HTTP reque
 }
 ```
 
-Press Ctrl+C in the server terminal to stop it. From `backend`, run the smoke tests with `uv run --locked python -m unittest discover -s tests -v`.
+Press Ctrl+C in the server terminal to stop it.
 
 ### Run PostgreSQL locally
 
@@ -161,6 +161,57 @@ From the repository root, stop or restart only the LedgerBench database with the
 docker compose stop postgres
 docker compose up -d --wait --wait-timeout 90 postgres
 ```
+
+### Run backend checks
+
+From the repository root, synchronize the locked runtime and development dependencies, check formatting, and run the unit suite.
+
+```powershell
+cd backend
+uv sync --locked
+uv lock --check
+uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked pytest -m "not integration"
+```
+
+Apply formatting with `uv run --locked ruff format .`. Unit tests use test doubles for PostgreSQL and an in-memory SQLite database for session rollback. They run without Docker or a root `.env` file.
+
+Pytest writes temporary fixtures to `backend/.pytest-run` and its cache to `backend/.pytest-cache` when run from `backend`. Both directories are ignored by Git. For concurrent pytest invocations, pass a different dedicated `--basetemp` path to each run because pytest recreates that directory.
+
+#### PostgreSQL integration tests
+
+The separate [test Compose file](compose.test.yaml) starts PostgreSQL 17 with the `ledgerbench_test` database and role, bound to `127.0.0.1:5434` by default. Its data directory is temporary. Set `LEDGERBENCH_TEST_POSTGRES_PORT` to a different free host port if needed. The development Compose project uses its own persistent data on port `5433`.
+
+From the repository root in PowerShell, generate a test-only password and start the test service.
+
+```powershell
+$env:LEDGERBENCH_TEST_POSTGRES_PASSWORD = [Guid]::NewGuid().ToString('N')
+$env:LEDGERBENCH_TEST_POSTGRES_PORT = '5434'
+docker compose --project-name ledgerbench-test --file compose.test.yaml up -d --wait --wait-timeout 90 postgres
+
+$testPassword = [Uri]::EscapeDataString($env:LEDGERBENCH_TEST_POSTGRES_PASSWORD)
+$testPort = $env:LEDGERBENCH_TEST_POSTGRES_PORT
+$env:LEDGERBENCH_TEST_DATABASE_URL = "postgresql+psycopg://ledgerbench_test:${testPassword}@127.0.0.1:${testPort}/ledgerbench_test"
+
+cd backend
+uv run --locked pytest -m integration
+uv run --locked pytest --cov=ledgerbench --cov-report=term-missing
+```
+
+The suite requires the explicit test URL and checks the database and role before applying the Alembic baseline or testing rollback. A plain `pytest` run reports integration tests as skipped when the URL is absent. Explicit integration runs fail with a configuration message in that case. For unit-only coverage, add `-m "not integration"` to the coverage command.
+
+From the repository root, remove the test container and clear the test settings from your shell.
+
+```powershell
+docker compose --project-name ledgerbench-test --file compose.test.yaml down
+Remove-Item Env:LEDGERBENCH_TEST_DATABASE_URL, Env:LEDGERBENCH_TEST_POSTGRES_PASSWORD, Env:LEDGERBENCH_TEST_POSTGRES_PORT
+Remove-Variable testPassword, testPort
+```
+
+#### GitHub Actions
+
+The [backend CI workflow](.github/workflows/backend-ci.yml) runs on pull requests targeting `main`, pushes to `main`, and manual dispatch. It checks the dependency lock, lint, and formatting, then runs unit tests. It applies Alembic migrations to a fresh PostgreSQL 17 service using the runner's assigned port, runs the integration suite, and prints combined coverage.
 
 ## Documentation
 
