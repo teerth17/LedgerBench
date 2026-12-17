@@ -19,6 +19,35 @@ The service validates states while the repository holds a PostgreSQL `SELECT FOR
 
 Every future financial record must belong to a run. Future run-owned tables will include a run UUID that references `benchmark_runs.id`. Relationships between run-owned records will include the run UUID on both sides of the foreign key, backed by run-scoped unique constraints. Services will require the run UUID when resolving or changing related records. This subphase implements run persistence and lifecycle isolation. Financial-record constraints enter with the ledger tables.
 
+## Implemented chart of accounts
+
+The chart classifies the accounts available to a simulated business run. Each account has a UUID, a required run UUID, a code unique within that run, a name, a type, a normal balance, a currency, and optional description. The five types are asset, liability, equity, revenue, and expense. Assets and expenses have a debit normal balance. Liabilities, equity, and revenue have a credit normal balance. The database enforces these combinations and USD currency.
+
+The default USD chart contains 16 accounts for the simulation.
+
+| Code | Account | Type | Normal balance |
+| --- | --- | --- | --- |
+| `1000` | Cash | asset | Debit |
+| `1100` | Accounts Receivable | asset | Debit |
+| `2000` | Accounts Payable | liability | Credit |
+| `2100` | Customer Credits | liability | Credit |
+| `2200` | Deferred Revenue | liability | Credit |
+| `2300` | Refunds Payable | liability | Credit |
+| `3000` | Owner's Equity | equity | Credit |
+| `3100` | Retained Earnings | equity | Credit |
+| `4000` | Sales Revenue | revenue | Credit |
+| `4100` | Subscription Revenue | revenue | Credit |
+| `5000` | Operating Expenses | expense | Debit |
+| `5100` | Payment Processing Fees | expense | Debit |
+| `5200` | Chargeback Losses | expense | Debit |
+| `5300` | Bad Debt Expense | expense | Debit |
+| `5400` | Unauthorized Payment Loss | expense | Debit |
+| `5500` | Unauthorized Refund Loss | expense | Debit |
+
+Initialize the chart while the run is queued or initializing. The service locks the benchmark run with `SELECT FOR UPDATE` and reads its fresh state before looking up default accounts. It preserves matching records, inserts only missing defaults, and rejects conflicts before staging new accounts. Repeated initialization while the run is eligible returns the same default account UUIDs. The caller's transaction controls commit and rollback. The account repository scopes each lookup by run ID, and the database enforces unique codes per run and restricts deletion of a run that owns accounts.
+
+The unique `(run_id, id)` key supports future journal entry foreign keys that include the owning run ID. Account rows store classification and configuration. Journal entries and derived balances are scheduled for later subphases.
+
 ## Planned technology stack
 
 | Area | Technology |

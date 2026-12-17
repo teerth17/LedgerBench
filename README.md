@@ -42,7 +42,11 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 is complete. Phase 2, Subphase 2.1 (Run isolation model), is in progress. The backend persists an independent record and UUID for each benchmark run and enforces its lifecycle. Matching scenario and model settings can be used for multiple runs without sharing lifecycle state. Run persistence is internal. Benchmark execution, financial records, and run APIs are future roadmap work. Licensing is pending confirmation.
+Phase 1 and Subphase 2.1 are complete. Phase 2, Subphase 2.2 (Chart of accounts), is in progress. The backend persists independent benchmark runs and supports an internal run-scoped chart of accounts. Journal entries, balances, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
+
+### Chart of accounts
+
+Each run can initialize its own 16-account USD chart while queued or initializing. The defaults cover assets, liabilities, equity, revenue, and expenses. Repeated initialization returns the same account UUIDs. The service locks the run during initialization and rejects conflicting definitions, with commit and rollback controlled by the caller. Account lookups require a run ID. The composite account key supports future run-scoped journal foreign keys. Balances will be derived from future journal entries. See the [default chart and ownership rules](docs/ARCHITECTURE.md#implemented-chart-of-accounts).
 
 ## Local Development Setup
 
@@ -153,7 +157,7 @@ With valid database settings, FastAPI starts even if PostgreSQL is stopped. Live
 
 The SQLAlchemy engine owns the connection pool and reuses connections across requests. Each database session manages its own transaction and releases its connection when closed. Code that changes data must explicitly commit at its transaction boundary. Closing a session rolls back unfinished work. FastAPI disposes the engine at shutdown.
 
-Alembic tracks applied revisions and owns schema changes. Run migrations separately so database schema changes are explicit and repeatable. Application startup opens no database connection and creates no tables. The baseline creates Alembic's revision-tracking table. The next revision creates the benchmark runs table.
+Alembic tracks applied revisions and owns schema changes. Run migrations separately so database schema changes are explicit and repeatable. Application startup opens no database connection and creates no tables. The baseline creates Alembic's revision-tracking table. Subsequent revisions create the benchmark run and ledger account tables.
 
 From the repository root, stop or restart only the LedgerBench database with these commands.
 
