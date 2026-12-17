@@ -76,6 +76,7 @@ def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
     head = scripts.get_current_head()
     assert scripts.get_bases() == ["42c071f2b715"]
     assert [revision.revision for revision in scripts.walk_revisions()] == [
+        "29db7f4b87d2",
         "81e72e5b6b9a",
         "42c071f2b715",
     ]
@@ -85,6 +86,7 @@ def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
         assert set(inspect(connection).get_table_names(schema="public")) == {
             "alembic_version",
             "benchmark_runs",
+            "ledger_accounts",
         }
 
 

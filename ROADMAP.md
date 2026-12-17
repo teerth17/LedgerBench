@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 1 of 10 |
-| Subphases complete | 6/60 (10%) |
-| In progress | Phase 2, Subphase 2.1 — Run isolation model |
-| Pending | 53 subphases |
+| Subphases complete | 7/60 (11.67%) |
+| In progress | Phase 2, Subphase 2.2 — Chart of accounts |
+| Pending | 52 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -44,10 +44,10 @@ A checked box indicates developer-approved completion. The developer must approv
 
 **Objective** — Build a run-scoped double-entry ledger with enforceable financial invariants.
 
-- [ ] 2.1 Run isolation model **IN PROGRESS**
+- [x] 2.1 Run isolation model
   - **Scope** — Define run ownership for financial state.
   - **Local verification** — Verify that a run cannot read or write another run's records.
-- [ ] 2.2 Chart of accounts
+- [ ] 2.2 Chart of accounts **IN PROGRESS**
   - **Scope** — Define supported accounts and their classifications.
   - **Local verification** — Validate the seeded account chart for a fresh run.
 - [ ] 2.3 Journal database schema
