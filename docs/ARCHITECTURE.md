@@ -96,6 +96,12 @@ Audit lookup resolves either UUID to the original and its optional sealed revers
 
 Migration `1f8a32cb7e64` rejects legacy journals labeled `reversal` because the earlier schema stored neither an original reference nor a reason. Downgrade is available while no reversal metadata exists and fails if it would discard audit history. The MVP supports full reversals of ordinary journals during eligible run states. Partial reversals, reversal chains, terminal-run corrections, and business recovery workflows are outside this service. An accounting reversal acts on synthetic records and cannot establish that funds were recovered.
 
+## Ledger integrity verification
+
+Unit properties exercise journal validation, reporting, and reversal preparation with generated inputs and test doubles. PostgreSQL tests commit generated operations through the ledger services and compare the persisted journals and production reports with an independent integer-cent model. Two-run state machines reconcile after each step, including rejected and rolled-back operations. Each generated database example gets its own migrated schema inside the dedicated test database, and cleanup drops that schema after its sessions close.
+
+The concurrency tests use independent sessions, explicit synchronization, and bounded waits. Failure injection exercises the savepoint after header creation and the database guards during sealing. The [ledger integrity catalog](LEDGER_INTEGRITY.md) maps tests to the accounting guarantees and explains profile budgets, reproduction, and limitations.
+
 ## Planned technology stack
 
 | Area | Technology |

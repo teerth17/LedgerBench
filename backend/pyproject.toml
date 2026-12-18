@@ -23,6 +23,7 @@ packages = ["src/ledgerbench"]
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "hypothesis>=6.177.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.7",
@@ -32,7 +33,11 @@ dev = [
 testpaths = ["tests"]
 addopts = "-ra --strict-markers --basetemp=.pytest-run"
 cache_dir = ".pytest-cache"
-markers = ["integration: requires an explicitly configured PostgreSQL test database"]
+markers = [
+    "integration: requires an explicitly configured PostgreSQL test database",
+    "property: exercises generated financial inputs or operation sequences",
+    "extended: optional larger workload enabled by --run-extended",
+]
 
 [tool.coverage.run]
 source = ["ledgerbench"]

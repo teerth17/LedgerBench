@@ -57,7 +57,7 @@ jobs:
           uv run --locked ruff check .
           uv run --locked ruff format --check .
       - name: Run unit tests
-        run: uv run --locked pytest -m "not integration" --cov=ledgerbench --cov-report=
+        run: uv run --locked pytest --hypothesis-profile=ledger-ci -m "not integration" --cov=ledgerbench --cov-report=
       - name: Apply Alembic migrations and run integration tests
         env:
           POSTGRES_PORT: ${{ job.services.postgres.ports['5432'] }}
@@ -67,6 +67,6 @@ jobs:
           export LEDGERBENCH_TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${POSTGRES_PORT}/${POSTGRES_DB}"
           echo "::add-mask::$LEDGERBENCH_TEST_DATABASE_URL"
           uv run --locked alembic upgrade head
-          uv run --locked pytest -m integration --cov=ledgerbench --cov-append --cov-report=
+          uv run --locked pytest --hypothesis-profile=ledger-ci -m integration --cov=ledgerbench --cov-append --cov-report=
       - name: Report combined coverage
         run: uv run --locked coverage report --show-missing

@@ -8,11 +8,29 @@ import pytest
 from pydantic import SecretStr, ValidationError
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
+from support.ledger_profiles import configure_profiles
 
 from ledgerbench.core.config import DatabaseSettings, Settings, get_settings
 
 TEST_DATABASE_NAME = "ledgerbench_test"
 TEST_DATABASE_VARIABLE = "LEDGERBENCH_TEST_DATABASE_URL"
+
+configure_profiles()
+
+
+def pytest_addoption(parser):
+    parser.addoption(
+        "--run-extended", action="store_true", help="Include the extended ledger workload"
+    )
+
+
+def pytest_collection_modifyitems(config, items):
+    if config.getoption("--run-extended"):
+        return
+    extended = [item for item in items if item.get_closest_marker("extended")]
+    if extended:
+        items[:] = [item for item in items if not item.get_closest_marker("extended")]
+        config.hook.pytest_deselected(items=extended)
 
 
 @pytest.fixture(autouse=True)

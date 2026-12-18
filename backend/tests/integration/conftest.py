@@ -1,5 +1,6 @@
 """Shared fixtures for tests using the dedicated PostgreSQL database."""
 
+from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
@@ -45,20 +46,32 @@ def migrated_engine(engine, alembic_config):
 
 
 @pytest.fixture
-def isolated_journal_engine(engine, alembic_config, monkeypatch):
-    """Allow tests to commit immutable journals in a disposable test schema."""
-    schema = f"posting_test_{uuid4().hex}"
-    with engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    scoped = create_engine(
-        engine.url,
-        connect_args={"options": f"-csearch_path={schema} -cstatement_timeout=10000"},
-        hide_parameters=True,
-    )
-    monkeypatch.setenv("PGOPTIONS", f"-csearch_path={schema}")
-    try:
-        yield scoped
-    finally:
-        scoped.dispose()
+def journal_schema(engine, alembic_config, monkeypatch):
+    """Create a fresh, bounded-lifetime schema per test or generated example."""
+
+    @contextmanager
+    def open_schema():
+        schema = f"posting_test_{uuid4().hex}"
         with engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
+            connection.execute(CreateSchema(schema))
+        scoped = create_engine(
+            engine.url,
+            connect_args={"options": f"-csearch_path={schema} -cstatement_timeout=10000"},
+            hide_parameters=True,
+        )
+        try:
+            with monkeypatch.context() as schema_environment:
+                schema_environment.setenv("PGOPTIONS", f"-csearch_path={schema}")
+                yield scoped
+        finally:
+            scoped.dispose()
+            with engine.begin() as connection:
+                connection.execute(DropSchema(schema, cascade=True))
+
+    return open_schema
+
+
+@pytest.fixture
+def isolated_journal_engine(journal_schema):
+    with journal_schema() as scoped:
+        yield scoped
