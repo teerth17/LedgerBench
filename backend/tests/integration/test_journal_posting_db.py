@@ -8,9 +8,8 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.migration import MigrationContext
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.schema import CreateSchema, DropSchema
 
 from ledgerbench.db.session import create_session_factory
 from ledgerbench.ledger.accounts.service import ChartOfAccountsService
@@ -33,25 +32,6 @@ from ledgerbench.runs.service import BenchmarkRunService
 pytestmark = pytest.mark.integration
 PREVIOUS = "5fa1a4c9e8bd"
 MAX_CENTS = 2**63 - 1
-
-
-@pytest.fixture
-def isolated_journal_engine(engine, alembic_config, monkeypatch):
-    schema = f"posting_test_{uuid4().hex}"
-    with engine.begin() as connection:
-        connection.execute(CreateSchema(schema))
-    scoped = create_engine(
-        engine.url,
-        connect_args={"options": f"-csearch_path={schema} -cstatement_timeout=10000"},
-        hide_parameters=True,
-    )
-    monkeypatch.setenv("PGOPTIONS", f"-csearch_path={schema}")
-    try:
-        yield scoped
-    finally:
-        scoped.dispose()
-        with engine.begin() as connection:
-            connection.execute(DropSchema(schema, cascade=True))
 
 
 @pytest.fixture
