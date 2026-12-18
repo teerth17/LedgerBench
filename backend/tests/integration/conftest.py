@@ -1,11 +1,13 @@
 """Shared fixtures for tests using the dedicated PostgreSQL database."""
 
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import text
+from sqlalchemy import create_engine, text
+from sqlalchemy.schema import CreateSchema, DropSchema
 
 from ledgerbench.db.engine import create_database_engine
 
@@ -40,3 +42,23 @@ def alembic_config(engine, test_database_settings, monkeypatch):
 def migrated_engine(engine, alembic_config):
     command.upgrade(alembic_config, "head")
     return engine
+
+
+@pytest.fixture
+def isolated_journal_engine(engine, alembic_config, monkeypatch):
+    """Allow tests to commit immutable journals in a disposable test schema."""
+    schema = f"posting_test_{uuid4().hex}"
+    with engine.begin() as connection:
+        connection.execute(CreateSchema(schema))
+    scoped = create_engine(
+        engine.url,
+        connect_args={"options": f"-csearch_path={schema} -cstatement_timeout=10000"},
+        hide_parameters=True,
+    )
+    monkeypatch.setenv("PGOPTIONS", f"-csearch_path={schema}")
+    try:
+        yield scoped
+    finally:
+        scoped.dispose()
+        with engine.begin() as connection:
+            connection.execute(DropSchema(schema, cascade=True))

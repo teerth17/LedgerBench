@@ -42,19 +42,27 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 and Subphases 2.1–2.3 are complete. Phase 2, Subphase 2.4 (Transaction posting service), is in progress. The backend persists run-scoped charts and atomically posts balanced journals through an internal service. Derived balances, compensating reversals, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phase 1 and Subphases 2.1–2.4 are complete. Phase 2, Subphase 2.5 (Balance calculation), is in progress. The backend persists run-scoped charts, atomically posts balanced journals, and derives financial reports through internal services. Compensating reversals, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
-Each run can initialize its own 16-account USD chart while queued or initializing. The defaults cover assets, liabilities, equity, revenue, and expenses. Repeated initialization returns the same account UUIDs. The service locks the run during initialization and rejects conflicting definitions, with commit and rollback controlled by the caller. Account lookups require a run ID. The composite account key supports the run-scoped journal foreign key. A later subphase will derive balances from journal entries. See the [default chart and ownership rules](docs/ARCHITECTURE.md#implemented-chart-of-accounts).
+Each run can initialize its own 16-account USD chart while queued or initializing. The defaults cover assets, liabilities, equity, revenue, and expenses. Repeated initialization returns the same account UUIDs. The service locks the run during initialization and rejects conflicting definitions, with commit and rollback controlled by the caller. Account lookups require a run ID. The composite account key supports the run-scoped journal foreign key. See the [default chart and ownership rules](docs/ARCHITECTURE.md#implemented-chart-of-accounts).
 
 ### Journal database schema
 
-A journal transaction is the header for a simulated financial event. Its entries are numbered debit and credit lines tied to accounts in the same run. A simple double-entry transaction has two lines, and a compound transaction has more than two. Posting requires equal total debits and credits. Amounts are positive integer cents, and balances will be derived from journal lines.
+A journal transaction is the header for a simulated financial event. Its entries are numbered debit and credit lines tied to accounts in the same run. A simple double-entry transaction has two lines, and a compound transaction has more than two. Posting requires equal total debits and credits. Amounts are positive integer cents, and balances are derived from journal lines.
 
 The posting service accepts complete requests for initializing and running benchmarks. It locks the run, checks account ownership and currency, and assembles and seals the journal in a savepoint. The caller controls the outer commit or rollback. PostgreSQL validates the final balance and seal at commit and protects committed journal history from ordinary updates, deletes, truncation, and additional lines.
 
 A simple example pairs a 1,250-cent debit to Accounts Receivable with a 1,250-cent credit to Sales Revenue. A compound example posts 9,700 cents to Cash and 300 cents to Payment Processing Fees as debits, with a 10,000-cent credit to Accounts Receivable. These are illustrative synthetic examples. The same accounting rules apply across protection modes. Authorization and duplicate-operation policy remain separate, and audit idempotency keys can repeat. See the [journal posting architecture](docs/ARCHITECTURE.md#implemented-journal-posting) for transaction and migration details.
+
+### Balances and financial reports
+
+`LedgerBalanceService(session)` reads one run at a time, including terminal runs. It calculates each account's debit and credit activity from sealed journal entries. A debit-normal account uses debits minus credits, and a credit-normal account uses credits minus debits. Negative balances are preserved. The full chart includes zero-activity accounts, so a new default chart returns 16 zeros. Each entry fits in PostgreSQL `BIGINT`. Totals use exact PostgreSQL `numeric` sums and Python integers, so an account total can exceed that entry limit.
+
+The trial balance places each account's net debit or credit position on its corresponding side and reports gross journal activity separately. For example, a synthetic 40,000-cent invoice followed by payment leaves Accounts Receivable at zero. The gross debit and credit totals are 80,000 cents each, and the net trial balance totals are 40,000 cents each. The financial summary groups balances by account type and reports net income and whether assets plus expenses equal liabilities plus equity plus revenue. Balancing verifies accounting arithmetic. Business authorization and economic correctness are separate questions.
+
+Each balance report derives its amounts from one grouped SQL statement. The caller can read its own sealed, uncommitted postings. Other sessions see them only after commit, according to their isolation level. History returns up to 100 lines per page, ordered by creation time, transaction UUID, and line number. See the [read architecture and limitations](docs/ARCHITECTURE.md#implemented-balances-and-financial-reporting).
 
 ## Local Development Setup
 

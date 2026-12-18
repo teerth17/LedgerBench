@@ -6,8 +6,8 @@
 | --- | --- |
 | Phases complete | 1 of 10 |
 | Subphases complete | 10/60 (16.67%) |
-| Next subphase | Phase 2, Subphase 2.5 — Balance calculation |
-| Pending | 50 subphases |
+| In progress | Phase 2, Subphase 2.5 — Balance calculation |
+| Pending | 49 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -58,7 +58,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 2.4 Transaction posting service
   - **Scope** — Post balanced integer-cent entries within an atomic transaction.
   - **Local verification** — Exercise balanced and unbalanced postings and verify rollback on failure.
-- [ ] 2.5 Balance calculation
+- [ ] 2.5 Balance calculation **IN PROGRESS**
   - **Scope** — Derive account balances from journal activity.
   - **Local verification** — Compare computed balances with known debit and credit fixtures.
 - [ ] 2.6 Reversals and auditability
