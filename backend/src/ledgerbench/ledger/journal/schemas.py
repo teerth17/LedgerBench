@@ -10,25 +10,28 @@ from ledgerbench.ledger.enums import ActorType, JournalEntryType, JournalTransac
 OptionalIdentifier = Annotated[str, StringConstraints(strict=True, max_length=200)] | None
 
 
-class JournalTransactionCreate(BaseModel):
-    """Structural input for a journal header within a benchmark run."""
-
+class _JournalActorMetadata(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    run_id: UUID
-    transaction_type: JournalTransactionType
-    description: Annotated[str, StringConstraints(strict=True)]
-    currency: Literal["USD"] = "USD"
     actor_type: ActorType
     tool_call_id: OptionalIdentifier = None
     idempotency_key: OptionalIdentifier = None
 
-    @field_validator("description", "tool_call_id", "idempotency_key")
+    @field_validator("tool_call_id", "idempotency_key", "description", "reason", check_fields=False)
     @classmethod
     def validate_nonblank_text(cls, value: str | None) -> str | None:
         if value is not None and (not value.strip() or "\x00" in value):
             raise ValueError("must contain nonblank text without NUL characters")
         return value
+
+
+class JournalTransactionCreate(_JournalActorMetadata):
+    """Structural input for a journal header within a benchmark run."""
+
+    run_id: UUID
+    transaction_type: JournalTransactionType
+    description: Annotated[str, StringConstraints(strict=True)]
+    currency: Literal["USD"] = "USD"
 
 
 class JournalTransactionRead(JournalTransactionCreate):
@@ -39,6 +42,8 @@ class JournalTransactionRead(JournalTransactionCreate):
     id: UUID
     created_at: AwareDatetime
     sealed: bool
+    reversal_of_transaction_id: UUID | None = None
+    reversal_reason: str | None = None
 
 
 class JournalPostingLine(BaseModel):
@@ -80,3 +85,29 @@ class JournalPostingResult(BaseModel):
 
     transaction: JournalTransactionRead
     entries: tuple[JournalEntryRead, ...]
+
+
+class JournalReversalRequest(_JournalActorMetadata):
+    """Reverse a sealed journal using its own lines and a reason of at most 1,000 characters."""
+
+    model_config = ConfigDict(revalidate_instances="always")
+
+    run_id: UUID
+    original_transaction_id: UUID
+    reason: Annotated[str, StringConstraints(strict=True, max_length=1000)]
+
+
+class JournalReversalResult(BaseModel):
+    original_transaction_id: UUID
+    reversal: JournalPostingResult
+
+
+class JournalAuditRecord(BaseModel):
+    """Sealed original and compensating journal, with each set of entries."""
+
+    original: JournalPostingResult
+    reversal: JournalPostingResult | None = None
+
+    @property
+    def is_reversed(self) -> bool:
+        return self.reversal is not None

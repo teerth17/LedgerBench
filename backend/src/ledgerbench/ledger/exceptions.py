@@ -41,3 +41,23 @@ class InvalidJournalAccountError(InvalidJournalPostingError):
 class InvalidRunPostingStatusError(InvalidJournalPostingError):
     def __init__(self, run_id: UUID, status: RunStatus) -> None:
         super().__init__(f"Cannot post a journal for benchmark run {run_id} in state {status}")
+
+
+class JournalTransactionNotFoundError(LookupError):
+    def __init__(self, run_id: UUID, transaction_id: UUID) -> None:
+        super().__init__(
+            f"Journal transaction {transaction_id} was not found in benchmark run {run_id}"
+        )
+
+
+class InvalidJournalReversalError(ValueError):
+    """A reversal request is invalid."""
+
+
+class JournalReversalNotAllowedError(InvalidJournalReversalError):
+    """The original journal cannot be reversed."""
+
+
+class JournalAlreadyReversedError(InvalidJournalReversalError):
+    def __init__(self, transaction_id: UUID) -> None:
+        super().__init__(f"Journal transaction {transaction_id} already has a full reversal")
