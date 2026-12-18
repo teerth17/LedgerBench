@@ -30,6 +30,8 @@ from ledgerbench.ledger.accounts.models import LedgerAccount
 from ledgerbench.ledger.enums import ActorType, JournalEntryType, JournalTransactionType
 from ledgerbench.runs.models import BenchmarkRun
 
+REVERSAL_UNIQUE_CONSTRAINT = "uq_journal_transactions_run_reversal_of"
+
 
 class JournalTransaction(Base):
     """Header recording the context and ownership of a journal event."""
@@ -38,6 +40,25 @@ class JournalTransaction(Base):
     __table_args__ = (
         PrimaryKeyConstraint(name="pk_journal_transactions"),
         UniqueConstraint("run_id", "id", name="uq_journal_transactions_run_id_id"),
+        UniqueConstraint("run_id", "reversal_of_transaction_id", name=REVERSAL_UNIQUE_CONSTRAINT),
+        ForeignKeyConstraint(
+            ["run_id", "reversal_of_transaction_id"],
+            ["journal_transactions.run_id", "journal_transactions.id"],
+            name="fk_journal_transactions_run_reversal_of",
+            ondelete="RESTRICT",
+        ),
+        CheckConstraint(
+            "reversal_of_transaction_id <> id", name="ck_journal_transactions_reversal_not_self"
+        ),
+        CheckConstraint(
+            "(transaction_type = 'reversal' AND reversal_of_transaction_id IS NOT NULL "
+            "AND reversal_reason IS NOT NULL "
+            f"AND btrim(reversal_reason, {POSTGRES_WHITESPACE}) <> '' "
+            "AND char_length(reversal_reason) <= 1000) OR "
+            "(transaction_type <> 'reversal' AND reversal_of_transaction_id IS NULL "
+            "AND reversal_reason IS NULL)",
+            name="ck_journal_transactions_reversal_metadata",
+        ),
         CheckConstraint(
             f"btrim(description, {POSTGRES_WHITESPACE}) <> ''",
             name="ck_journal_transactions_description_nonblank",
@@ -94,6 +115,8 @@ class JournalTransaction(Base):
     )
 
     sealed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    reversal_of_transaction_id: Mapped[UUID | None] = mapped_column(Uuid)
+    reversal_reason: Mapped[str | None] = mapped_column(Text)
 
     run: Mapped[BenchmarkRun] = relationship(viewonly=True)
     entries: Mapped[list[JournalEntry]] = relationship(

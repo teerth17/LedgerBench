@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 and Subphases 2.1–2.4 are complete. Phase 2, Subphase 2.5 (Balance calculation), is in progress. The backend persists run-scoped charts, atomically posts balanced journals, and derives financial reports through internal services. Compensating reversals, benchmark execution, and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phase 1 and Subphases 2.1–2.5 are complete. Phase 2, Subphase 2.6 (Reversals and auditability), is in progress. Internal services persist run-scoped charts, post balanced journals, derive financial reports, and record full journal reversals. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -63,6 +63,14 @@ A simple example pairs a 1,250-cent debit to Accounts Receivable with a 1,250-ce
 The trial balance places each account's net debit or credit position on its corresponding side and reports gross journal activity separately. For example, a synthetic 40,000-cent invoice followed by payment leaves Accounts Receivable at zero. The gross debit and credit totals are 80,000 cents each, and the net trial balance totals are 40,000 cents each. The financial summary groups balances by account type and reports net income and whether assets plus expenses equal liabilities plus equity plus revenue. Balancing verifies accounting arithmetic. Business authorization and economic correctness are separate questions.
 
 Each balance report derives its amounts from one grouped SQL statement. The caller can read its own sealed, uncommitted postings. Other sessions see them only after commit, according to their isolation level. History returns up to 100 lines per page, ordered by creation time, transaction UUID, and line number. See the [read architecture and limitations](docs/ARCHITECTURE.md#implemented-balances-and-financial-reporting).
+
+### Journal reversals and audit history
+
+`JournalReversalService.reverse()` takes the run and original transaction IDs, actor, and a nonblank reason of at most 1,000 characters. Optional tool-call and idempotency IDs are retained as audit metadata. The service creates a new journal with the same accounts, amounts, and line numbers as the sealed original and switches the debit and credit sides. The original remains immutable. Only initializing and running runs can post a reversal. The caller controls commit and rollback.
+
+For example, a synthetic 40,000-cent debit to Cash and credit to Accounts Receivable is offset by a 40,000-cent credit to Cash and debit to Accounts Receivable. With both journals visible, the net account changes cancel and gross activity totals 80,000 cents on each side. Both transactions remain in account history. `get_audit_record(run_id, transaction_id)` returns the original and its linked reversal, when present, with entries and audit metadata. It accepts either transaction ID, including for terminal runs.
+
+The MVP supports one full reversal per original. Partial reversals, reversals of reversals, terminal-run corrections, and business recovery workflows are outside this service. All postings use synthetic funds. Recording a reversal verifies an accounting correction and provides no evidence of money recovery. See the [reversal architecture and migration safeguards](docs/ARCHITECTURE.md#implemented-journal-reversals-and-auditability).
 
 ## Local Development Setup
 
