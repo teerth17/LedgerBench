@@ -5,8 +5,8 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 1 of 10 |
-| Subphases complete | 10/60 (16.67%) |
-| In progress | Phase 2, Subphase 2.5 — Balance calculation |
+| Subphases complete | 11/60 (18.33%) |
+| Next subphase | Phase 2, Subphase 2.6 — Reversals and auditability |
 | Pending | 49 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
@@ -42,7 +42,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 2 — Financial Ledger Engine
 
-**Progress** — 4/7 subphases complete (57.14%)
+**Progress** — 5/7 subphases complete (71.43%)
 
 **Objective** — Build a run-scoped double-entry ledger with enforceable financial invariants.
 
@@ -58,7 +58,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 2.4 Transaction posting service
   - **Scope** — Post balanced integer-cent entries within an atomic transaction.
   - **Local verification** — Exercise balanced and unbalanced postings and verify rollback on failure.
-- [ ] 2.5 Balance calculation **IN PROGRESS**
+- [x] 2.5 Balance calculation
   - **Scope** — Derive account balances from journal activity.
   - **Local verification** — Compare computed balances with known debit and credit fixtures.
 - [ ] 2.6 Reversals and auditability
