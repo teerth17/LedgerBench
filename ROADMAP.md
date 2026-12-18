@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 1 of 10 |
-| Subphases complete | 12/60 (20%) |
-| Next subphase | Phase 2, Subphase 2.7 — Ledger integrity testing |
-| Pending | 48 subphases |
+| Phases complete | 2 of 10 |
+| Subphases complete | 13/60 (21.67%) |
+| Next subphase | Phase 3, Subphase 3.1 — Customer and vendor management |
+| Pending | 47 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -42,7 +42,9 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 2 — Financial Ledger Engine
 
-**Progress** — 6/7 subphases complete (85.71%)
+**Progress** — 7/7 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Build a run-scoped double-entry ledger with enforceable financial invariants.
 
@@ -64,7 +66,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 2.6 Reversals and auditability
   - **Scope** — Reverse postings using linked compensating entries.
   - **Local verification** — Verify a reversal restores expected balances and leaves original entries intact.
-- [ ] 2.7 Ledger integrity testing
+- [x] 2.7 Ledger integrity testing
   - **Scope** — Exercise financial invariants with integration and property-based cases.
   - **Local verification** — Run the ledger suite against generated and fixed transaction sequences.
 

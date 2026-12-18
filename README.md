@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 and Subphases 2.1–2.5 are complete. Phase 2, Subphase 2.6 (Reversals and auditability), is in progress. Internal services persist run-scoped charts, post balanced journals, derive financial reports, and record full journal reversals. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phase 1 and Subphases 2.1–2.6 are complete. Phase 2, Subphase 2.7 (Ledger integrity testing), is in progress. Internal services persist run-scoped charts, post balanced journals, derive financial reports, and record full journal reversals. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -239,7 +239,11 @@ Remove-Variable testPassword, testPort
 
 #### GitHub Actions
 
-The [backend CI workflow](.github/workflows/backend-ci.yml) runs on pull requests targeting `main`, pushes to `main`, and manual dispatch. It checks the dependency lock, lint, and formatting, then runs unit tests. It applies Alembic migrations to a fresh PostgreSQL 17 service using the runner's assigned port, runs the integration suite, and prints combined coverage.
+The [backend CI workflow](.github/workflows/backend-ci.yml) runs on pull requests targeting `main`, pushes to `main`, and manual dispatch. It checks the dependency lock, lint, and formatting, then runs the unit and generated property tests under the CI profile. It applies Alembic migrations to a fresh PostgreSQL 17 service using the runner's assigned port, runs the integration suite including bounded stateful reconciliation, and prints combined coverage.
+
+#### Ledger integrity tests
+
+The default Hypothesis profile runs 50 examples per pure property and selects smaller budgets for PostgreSQL tests. An explicit flag enables the optional extended database workload. See [the invariant catalog, test profiles, results, and reproduction commands](docs/LEDGER_INTEGRITY.md).
 
 ## Documentation
 
