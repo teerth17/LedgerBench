@@ -19,8 +19,10 @@ class PaymentRepository:
         self._session.add(payment)
         self._session.flush()
 
-    def get(self, run_id: UUID, payment_id: UUID) -> Payment | None:
+    def get(self, run_id: UUID, payment_id: UUID, *, for_update: bool = False) -> Payment | None:
         query = select(Payment).where(Payment.run_id == run_id, Payment.id == payment_id)
+        if for_update:
+            query = query.with_for_update().execution_options(populate_existing=True)
         return self._session.scalars(query.execution_options(autoflush=False)).one_or_none()
 
     def list_for_run(
