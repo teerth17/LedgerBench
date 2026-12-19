@@ -116,7 +116,15 @@ Each run has its own invoice-number namespace. A draft is a USD receivable for a
 
 The service locks the benchmark run and checks for `initializing` or `running`, then locks and refreshes the draft before issuing it. It posts through the journal service and updates the draft within one encompassing savepoint. A failure in either write rolls back the issuance and leaves the caller in control of the outer transaction. SQLAlchemy flushes already-pending caller work before opening the savepoint.
 
-PostgreSQL checks that the draft-to-open transition links a distinct, sealed, same-run USD invoice journal. The journal must be visible to the trigger, which checks the amount and both required debit and credit account codes at link time. Issued invoices reject updates and deletion, their journal is immutable, and ordinary truncation is blocked. Lifecycle and active-party eligibility are service checks. The schema permits a qualifying sealed journal to be linked through SQL and does not require every journal classified as an invoice to have an invoice link. Payments, cancellations, and paid or outstanding balances are outside this subphase.
+PostgreSQL checks that the draft-to-open transition links a distinct, sealed, same-run USD invoice journal. The journal must be visible to the trigger, which checks the amount and both required debit and credit account codes at link time. Issuance details and journal entries are immutable. Issued invoices reject deletion, and ordinary truncation is blocked. Lifecycle and active-party eligibility are service checks. The schema permits a qualifying sealed journal to be linked through SQL. An open invoice's status can change through the settlement operation described below.
+
+## Implemented payment processing
+
+Payments derive their direction from an issued, open invoice and require the full USD amount. Incoming payments have no destination. Outgoing payments compare the actual synthetic reference with the intended vendor's active, verified destinations. Unmatched references record a misdirection and leave the invoice open. The same accounting rules apply in both execution modes.
+
+The service locks the run and refreshes the locked invoice before posting. It saves the journal and immutable payment within one encompassing savepoint. The payment trigger validates the visible, sealed journal, its account codes, line directions, amounts, and audit metadata. That trigger marks the invoice paid for a settled payment. A partial unique index permits one settlement per invoice. The invoice guard permits only that status change and preserves issuance details. The caller controls the outer commit and rollback. Terminal runs remain readable.
+
+Destination and account checks use values visible at payment time. A qualifying sealed journal may be linked through direct SQL under the same database checks. General-purpose ledger reversals and subsequent destination changes leave payment history intact. Downgrade rejects existing payment history. This subphase models full payments and leaves refunds, partial payments, and authorization policies to later work.
 
 ## Planned technology stack
 

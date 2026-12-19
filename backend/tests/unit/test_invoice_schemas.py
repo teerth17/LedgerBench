@@ -68,7 +68,7 @@ def test_invalid_draft_inputs(changes):
         {"limit": True},
         {"offset": -1},
         {"offset": 2**63},
-        {"status": "paid"},
+        {"status": "cancelled"},
     ],
 )
 def test_invoice_queries_are_bounded(changes):

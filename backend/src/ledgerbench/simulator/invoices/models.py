@@ -37,6 +37,7 @@ class InvoiceType(StrEnum):
 class InvoiceStatus(StrEnum):
     DRAFT = "draft"
     OPEN = "open"
+    PAID = "paid"
 
 
 class Invoice(Base):
@@ -84,7 +85,7 @@ class Invoice(Base):
         ),
         CheckConstraint(
             "(status = 'draft' AND issued_at IS NULL AND journal_transaction_id IS NULL) OR "
-            "(status = 'open' AND issued_at IS NOT NULL AND journal_transaction_id IS NOT NULL)",
+            "(status IN ('open', 'paid') AND issued_at IS NOT NULL AND journal_transaction_id IS NOT NULL)",
             name="ck_invoices_status_issuance",
         ),
     )

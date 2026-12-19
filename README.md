@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 and 2 and Subphase 3.1 are complete. Phase 3, Subphase 3.2 (Invoice management), is in progress. Internal services register run-scoped customers, vendors, and synthetic payment destinations and issue invoices through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 and 2 and Subphases 3.1–3.2 are complete. Subphase 3.3 (Payment processing) is in progress. Internal services register synthetic parties, issue invoices, and process full invoice payments through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -79,6 +79,10 @@ The simulator directory registers customers, vendors, and payment destinations d
 ### Invoice management
 
 Draft invoices leave the ledger unchanged. Issuing a USD receivable debits Accounts Receivable and credits Sales Revenue. Issuing a USD payable debits Operating Expenses and credits Accounts Payable. The invoice and its sealed journal persist together when the caller commits. Terminal runs remain readable. `invoice.is_overdue(evaluation_date)` uses the supplied date and returns true only for an open invoice past its due date. See the [invoice architecture](docs/ARCHITECTURE.md#implemented-invoice-management).
+
+### Simulated payments
+
+Customer payments settle the invoice and move Accounts Receivable to Cash. Vendor payments to the intended vendor's active, verified destination settle Accounts Payable against Cash. Other valid synthetic destination references, including unknown references, record Unauthorized Payment Loss against Cash and leave the payable open. This model covers full invoices. See the [payment architecture](docs/ARCHITECTURE.md#implemented-payment-processing).
 
 ## Local Development Setup
 

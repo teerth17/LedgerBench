@@ -297,7 +297,7 @@ def test_database_rejects_invalid_terms_and_cross_run_parties(factory, seeded):
             ({"vendor_id": refs.vendor_id}, "ck_invoices_type_party"),
             ({"customer_id": None}, "ck_invoices_type_party"),
             ({"kind": "refund"}, "ck_invoices_type_party"),
-            ({"status": "paid"}, "ck_invoices_status_issuance"),
+            ({"status": "paid"}, "invoice_issued_immutable"),
             ({"status": "open"}, "invoice_issue_transition"),
             ({"journal": uuid4()}, "ck_invoices_status_issuance"),
             ({"amount": 0}, "ck_invoices_amount_positive"),
@@ -415,7 +415,7 @@ def test_issued_invoice_is_immutable(factory, seeded):
                     text(f"UPDATE invoices SET {change} WHERE id = :id"), {"id": issued.id}
                 )
             assert failure.value.orig.diag.constraint_name == "invoice_issued_immutable"
-        for statement in ("DELETE FROM invoices WHERE id = :id", "TRUNCATE invoices"):
+        for statement in ("DELETE FROM invoices WHERE id = :id", "TRUNCATE invoices, payments"):
             with pytest.raises(IntegrityError) as failure, session.begin_nested():
                 session.execute(text(statement), {"id": issued.id})
             assert failure.value.orig.diag.constraint_name == "invoice_issued_immutable"

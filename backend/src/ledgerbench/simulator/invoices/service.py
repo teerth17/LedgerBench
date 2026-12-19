@@ -73,8 +73,8 @@ class InvoiceService:
             invoice = self._invoices.get(run_id, invoice_id, for_update=True)
             if invoice is None:
                 raise InvoiceNotFoundError(run_id, invoice_id)
-            if invoice.status is InvoiceStatus.OPEN:
-                raise InvoiceAlreadyIssuedError(f"Invoice {invoice_id} is already open")
+            if invoice.status is not InvoiceStatus.DRAFT:
+                raise InvoiceAlreadyIssuedError(f"Invoice {invoice_id} is already issued")
             self._require_active_party(run_id, invoice)
 
             debit_code, credit_code = _ISSUANCE_ACCOUNTS[invoice.invoice_type]
