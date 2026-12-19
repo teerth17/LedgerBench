@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 and 2 are complete. Phase 3, Subphase 3.1 (Customer and vendor management), is in progress. Internal services now register run-scoped customers, vendors, and synthetic vendor payment destinations alongside the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 and 2 and Subphase 3.1 are complete. Phase 3, Subphase 3.2 (Invoice management), is in progress. Internal services register run-scoped customers, vendors, and synthetic payment destinations and issue invoices through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -75,6 +75,10 @@ The MVP supports one full reversal per original. Partial reversals, reversals of
 ### Customer and vendor management
 
 The simulator directory registers customers, vendors, and payment destinations during initialization or while a run is running. Reads remain available after the run ends. Destination references use `sim_dest_` followed by 32 lowercase hexadecimal characters generated for the simulation. Active and verified destinations can be queried together. Verification is trusted simulator metadata. Registration leaves journals and balances unchanged. See the [simulator directory architecture](docs/ARCHITECTURE.md#implemented-simulator-directory).
+
+### Invoice management
+
+Draft invoices leave the ledger unchanged. Issuing a USD receivable debits Accounts Receivable and credits Sales Revenue. Issuing a USD payable debits Operating Expenses and credits Accounts Payable. The invoice and its sealed journal persist together when the caller commits. Terminal runs remain readable. `invoice.is_overdue(evaluation_date)` uses the supplied date and returns true only for an open invoice past its due date. See the [invoice architecture](docs/ARCHITECTURE.md#implemented-invoice-management).
 
 ## Local Development Setup
 

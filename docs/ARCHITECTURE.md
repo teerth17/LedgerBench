@@ -110,6 +110,14 @@ Internal registration acquires the benchmark run lock before checking that the r
 
 Destination identifiers are synthetic. Generate them as `sim_dest_` followed by `uuid4().hex`. The database also enforces the format. Verification status comes from trusted simulator code. The directory can filter destinations by their own active and verified fields. Payment authorization and banking integrations are outside this subphase.
 
+## Implemented invoice management
+
+Each run has its own invoice-number namespace. A draft is a USD receivable for a customer or a USD payable for a vendor. The service requires an active party in the same run at draft creation and issuance. Reads use the run ID and remain available after the run ends. List queries sort by invoice number, filter by customer, vendor, type, or status, and return at most 100 records per page. Overdue status derives from a supplied evaluation date. The due date itself is still on time.
+
+The service locks the benchmark run and checks for `initializing` or `running`, then locks and refreshes the draft before issuing it. It posts through the journal service and updates the draft within one encompassing savepoint. A failure in either write rolls back the issuance and leaves the caller in control of the outer transaction. SQLAlchemy flushes already-pending caller work before opening the savepoint.
+
+PostgreSQL checks that the draft-to-open transition links a distinct, sealed, same-run USD invoice journal. The journal must be visible to the trigger, which checks the amount and both required debit and credit account codes at link time. Issued invoices reject updates and deletion, their journal is immutable, and ordinary truncation is blocked. Lifecycle and active-party eligibility are service checks. The schema permits a qualifying sealed journal to be linked through SQL and does not require every journal classified as an invoice to have an invoice link. Payments, cancellations, and paid or outstanding balances are outside this subphase.
+
 ## Planned technology stack
 
 | Area | Technology |
