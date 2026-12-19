@@ -322,7 +322,7 @@ def test_payment_and_paid_invoice_are_immutable_and_history_blocks_downgrade(
                 paid.id,
             ),
             ("DELETE FROM payments WHERE id = :id", "payment_immutable", paid.id),
-            ("TRUNCATE payments", "payment_immutable", paid.id),
+            ("TRUNCATE payments, refunds", "payment_immutable", paid.id),
             (
                 "UPDATE invoices SET journal_transaction_id = NULL WHERE id = :id",
                 "invoice_issued_immutable",
