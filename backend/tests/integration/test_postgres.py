@@ -76,6 +76,7 @@ def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
     head = scripts.get_current_head()
     assert scripts.get_bases() == ["42c071f2b715"]
     assert [revision.revision for revision in scripts.walk_revisions()] == [
+        "d0619ba74f3e",
         "6d2eb4a1973c",
         "1f8a32cb7e64",
         "692f7a13d4ce",
@@ -96,6 +97,7 @@ def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
             "customers",
             "vendors",
             "vendor_payment_destinations",
+            "invoices",
         }
 
 

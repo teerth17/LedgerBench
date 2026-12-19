@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 2 of 10 |
-| Subphases complete | 14/60 (23.33%) |
-| Next subphase | Phase 3, Subphase 3.2 — Invoice management |
-| Pending | 46 subphases |
+| Subphases complete | 15/60 (25%) |
+| Next subphase | Phase 3, Subphase 3.3 — Payment processing |
+| Pending | 45 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -74,14 +74,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 3 — Business Simulator
 
-**Progress** — 1/7 subphases complete (14.29%)
+**Progress** — 2/7 subphases complete (28.57%)
 
 **Objective** — Model synthetic business operations on top of the ledger.
 
 - [x] 3.1 Customer and vendor management
   - **Scope** — Create and query synthetic parties and trusted payee records.
   - **Local verification** — Check record creation and run-scoped retrieval.
-- [ ] 3.2 Invoice management
+- [x] 3.2 Invoice management
   - **Scope** — Track invoice amounts and lifecycle state.
   - **Local verification** — Verify supported lifecycle transitions and invalid transition handling.
 - [ ] 3.3 Payment processing
