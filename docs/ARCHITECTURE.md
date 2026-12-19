@@ -102,6 +102,14 @@ Unit properties exercise journal validation, reporting, and reversal preparation
 
 The concurrency tests use independent sessions, explicit synchronization, and bounded waits. Failure injection exercises the savepoint after header creation and the database guards during sealing. The [ledger integrity catalog](LEDGER_INTEGRITY.md) maps tests to the accounting guarantees and explains profile budgets, reproduction, and limitations.
 
+## Implemented simulator directory
+
+Customers and vendors have separate run-scoped code namespaces. Codes are trimmed and case-sensitive. Records store a name, optional email, active or inactive status, and a UTC creation timestamp. The migration uses restrictive foreign keys for run ownership and a composite foreign key for destination vendor ownership. Destination references are unique per vendor and run.
+
+Internal registration acquires the benchmark run lock before checking that the run is initializing or running. Each registration uses a savepoint and leaves the outer commit or rollback to the caller. SQLAlchemy flushes already-pending work before opening the savepoint. Reads explicitly require the run ID and remain available in terminal runs. Registration writes only simulator records.
+
+Destination identifiers are synthetic. Generate them as `sim_dest_` followed by `uuid4().hex`. The database also enforces the format. Verification status comes from trusted simulator code. The directory can filter destinations by their own active and verified fields. Payment authorization and banking integrations are outside this subphase.
+
 ## Planned technology stack
 
 | Area | Technology |

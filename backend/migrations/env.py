@@ -10,6 +10,7 @@ from ledgerbench.db.engine import CONNECT_TIMEOUT_SECONDS, build_database_url
 from ledgerbench.ledger.accounts import models as account_models  # noqa: F401 - Register LedgerAccount.
 from ledgerbench.ledger.journal import models as journal_models  # noqa: F401 - Register journal tables.
 from ledgerbench.runs import models  # noqa: F401 - Register BenchmarkRun on Base.metadata.
+from ledgerbench.simulator import models as simulator_models  # noqa: F401 - Register simulator tables.
 
 
 def run_migrations_offline() -> None:

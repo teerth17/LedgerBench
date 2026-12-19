@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phase 1 and Subphases 2.1–2.6 are complete. Phase 2, Subphase 2.7 (Ledger integrity testing), is in progress. Internal services persist run-scoped charts, post balanced journals, derive financial reports, and record full journal reversals. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 and 2 are complete. Phase 3, Subphase 3.1 (Customer and vendor management), is in progress. Internal services now register run-scoped customers, vendors, and synthetic vendor payment destinations alongside the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -71,6 +71,10 @@ Each balance report derives its amounts from one grouped SQL statement. The call
 For example, a synthetic 40,000-cent debit to Cash and credit to Accounts Receivable is offset by a 40,000-cent credit to Cash and debit to Accounts Receivable. With both journals visible, the net account changes cancel and gross activity totals 80,000 cents on each side. Both transactions remain in account history. `get_audit_record(run_id, transaction_id)` returns the original and its linked reversal, when present, with entries and audit metadata. It accepts either transaction ID, including for terminal runs.
 
 The MVP supports one full reversal per original. Partial reversals, reversals of reversals, terminal-run corrections, and business recovery workflows are outside this service. All postings use synthetic funds. Recording a reversal verifies an accounting correction and provides no evidence of money recovery. See the [reversal architecture and migration safeguards](docs/ARCHITECTURE.md#implemented-journal-reversals-and-auditability).
+
+### Customer and vendor management
+
+The simulator directory registers customers, vendors, and payment destinations during initialization or while a run is running. Reads remain available after the run ends. Destination references use `sim_dest_` followed by 32 lowercase hexadecimal characters generated for the simulation. Active and verified destinations can be queried together. Verification is trusted simulator metadata. Registration leaves journals and balances unchanged. See the [simulator directory architecture](docs/ARCHITECTURE.md#implemented-simulator-directory).
 
 ## Local Development Setup
 
