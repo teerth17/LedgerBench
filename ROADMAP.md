@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 2 of 10 |
-| Subphases complete | 16/60 (26.67%) |
-| Next subphase | Phase 3, Subphase 3.4 — Refund processing |
-| Pending | 44 subphases |
+| Subphases complete | 18/60 (30%) |
+| Next subphase | Phase 3, Subphase 3.6 — Communications and Manual Review |
+| Pending | 42 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -74,7 +74,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 3 — Business Simulator
 
-**Progress** — 3/7 subphases complete (42.86%)
+**Progress** — 5/7 subphases complete (71.43%)
 
 **Objective** — Model synthetic business operations on top of the ledger.
 
@@ -87,13 +87,13 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 3.3 Payment processing
   - **Scope** — Post simulated incoming payments and outgoing vendor payments.
   - **Local verification** — Reconcile expected business updates with balanced journal entries.
-- [ ] 3.4 Refund processing
+- [x] 3.4 Refund processing
   - **Scope** — Model simulated refunds linked to original payments.
   - **Local verification** — Verify a valid refund posts the expected financial and business updates.
-- [ ] 3.5 Partial-payment operations
+- [x] 3.5 Partial Payment Handling
   - **Scope** — Apply partial payments and track outstanding amounts.
   - **Local verification** — Verify a partial payment leaves the expected balance and invoice status.
-- [ ] 3.6 Communication and review
+- [ ] 3.6 Communications and Manual Review
   - **Scope** — Model synthetic messages and pending human review requests.
   - **Local verification** — Verify review state is recorded without an immediate financial posting.
 - [ ] 3.7 Business simulator integration tests

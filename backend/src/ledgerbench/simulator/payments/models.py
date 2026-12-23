@@ -16,7 +16,6 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     func,
-    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -46,13 +45,6 @@ class Payment(Base):
         UniqueConstraint("run_id", "id", name="uq_payments_run_id"),
         UniqueConstraint("run_id", "payment_reference", name=PAYMENT_REFERENCE_UNIQUE),
         UniqueConstraint("run_id", "journal_transaction_id", name="uq_payments_run_journal"),
-        Index(
-            "uq_payments_settled_invoice",
-            "run_id",
-            "invoice_id",
-            unique=True,
-            postgresql_where=text("outcome = 'settled'"),
-        ),
         Index("ix_payments_run_invoice", "run_id", "invoice_id"),
         ForeignKeyConstraint(
             ["run_id", "invoice_id"],

@@ -120,11 +120,21 @@ PostgreSQL checks that the draft-to-open transition links a distinct, sealed, sa
 
 ## Implemented payment processing
 
-Payments derive their direction from an issued, open invoice and require the full USD amount. Incoming payments have no destination. Outgoing payments compare the actual synthetic reference with the intended vendor's active, verified destinations. Unmatched references record a misdirection and leave the invoice open. The same accounting rules apply in both execution modes.
+Payments derive their direction from an issued open or partially paid invoice. Each USD payment must fit the outstanding amount. Incoming payments have no destination. Outgoing payments compare the actual synthetic reference with the intended vendor's active, verified destinations. Unmatched references record a misdirection with no change in settlement. The same accounting rules apply in both execution modes.
 
-The service locks the run and refreshes the locked invoice before posting. It saves the journal and immutable payment within one encompassing savepoint. The payment trigger validates the visible, sealed journal, its account codes, line directions, amounts, and audit metadata. That trigger marks the invoice paid for a settled payment. A partial unique index permits one settlement per invoice. The invoice guard permits only that status change and preserves issuance details. The caller controls the outer commit and rollback. Terminal runs remain readable.
+The service locks the run and refreshes the locked invoice before calculating capacity. The journal, immutable payment, and invoice update share one savepoint. The caller controls the outer transaction. PostgreSQL validates capacity before each insert and checks the sealed journal's account codes, directions, amounts, and audit metadata. A settled insert advances the status to `partially_paid` or `paid` according to the exact cumulative total. The invoice guard preserves issuance details. The capacity trigger versions the run row without changing its fields so transactions with stale repeatable-read snapshots must retry.
 
-Destination and account checks use values visible at payment time. A qualifying sealed journal may be linked through direct SQL under the same database checks. General-purpose ledger reversals and subsequent destination changes leave payment history intact. Downgrade rejects existing payment history. This subphase models full payments and leaves refunds, partial payments, and authorization policies to later work.
+The run-scoped settlement summary reads invoice status, amount, and separate settled and misdirected totals in one SQL snapshot. Outstanding amount is the invoice amount less settled payments. Inconsistent totals or statuses raise a validation error. Terminal runs remain readable. A draft's outstanding field is its nominal face amount and the payment service still requires an issued invoice.
+
+Destination and account checks use values visible at payment time. Direct SQL can link a qualifying sealed journal under the same database checks. General ledger reversals, refunds, and later destination changes leave the recorded settlement unchanged. Downgrade rejects partial-payment history that the previous schema could not represent. Overpayment and unapplied cash remain outside this model.
+
+## Implemented refund processing
+
+The refund service accepts positive integer cents for a settled incoming payment. Capacity is based on the individual payment amount less its prior legitimate refunds, bounded below by zero. The service allocates available capacity to Sales Revenue and any excess to Unauthorized Refund Loss. Cash is credited for the full amount. Zero-value lines are omitted. The history records whether each refund was legitimate, excessive, or unauthorized. Idempotency keys remain repeatable audit metadata.
+
+The service locks the run before refreshing and locking the payment. It reads exact SQL aggregates and writes the journal and immutable refund inside a savepoint. PostgreSQL independently checks the eligible run, payment ownership and type, remaining capacity, and that the linked journal is visible, sealed, and matches the refund lines and audit metadata. The trigger versions the run row without changing its fields so earlier repeatable-read snapshots cannot validate against obsolete capacity. Callers using those snapshots must retry the outer transaction after a serialization failure. The original payment and invoice stay unchanged.
+
+Refund totals use exact integer arithmetic and remain readable in terminal runs. A matching sealed journal may be linked through SQL under the same checks. The model records excess refunds in either execution mode. It leaves approvals and preventive policy to later subphases. Independent ledger reversals do not change refund history or capacity. Downgrade refuses to discard existing refund history.
 
 ## Planned technology stack
 
