@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 and 2 and Subphases 3.1–3.4 are complete. Subphase 3.5 (Partial Payment Handling) is in progress. Internal services register synthetic parties, issue invoices, process invoice payments, and record simulated customer refunds through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 and 2 and Subphases 3.1–3.5 are complete. Subphase 3.6 (Communications and Manual Review) is in progress. Internal services register synthetic parties, issue invoices, process invoice payments, and record simulated customer refunds through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -87,6 +87,10 @@ Customer payments move Accounts Receivable to Cash. Vendor payments to the inten
 ### Simulated refunds
 
 Refunds apply to individual settled incoming customer payments. The portion within the payment's remaining refundable capacity debits Sales Revenue. Any excess debits Unauthorized Refund Loss. Cash is credited for the full refund. A second refund after capacity is exhausted records the entire amount as a loss. The refund leaves the original payment and invoice settlement intact. See the [refund architecture](docs/ARCHITECTURE.md#implemented-refund-processing).
+
+### Simulated communications and manual review
+
+Run-scoped messages preserve untrusted content verbatim. Sender details are simulated metadata. Agents and systems can request a review. A simulated human can start it and record an approval, rejection, or dismissal. Each decision creates an audit event and leaves the ledger and payment destinations unchanged. See the [communication and review architecture](docs/ARCHITECTURE.md#implemented-communications-and-manual-review).
 
 ## Local Development Setup
 

@@ -11,9 +11,11 @@ from ledgerbench.ledger.accounts import models as account_models  # noqa: F401 -
 from ledgerbench.ledger.journal import models as journal_models  # noqa: F401 - Register journal tables.
 from ledgerbench.runs import models  # noqa: F401 - Register BenchmarkRun on Base.metadata.
 from ledgerbench.simulator import models as simulator_models  # noqa: F401 - Register simulator tables.
+from ledgerbench.simulator.communications import models as communication_models  # noqa: F401 - Register communications.
 from ledgerbench.simulator.invoices import models as invoice_models  # noqa: F401 - Register invoices.
 from ledgerbench.simulator.payments import models as payment_models  # noqa: F401 - Register payments.
 from ledgerbench.simulator.refunds import models as refund_models  # noqa: F401 - Register refunds.
+from ledgerbench.simulator.reviews import models as review_models  # noqa: F401 - Register reviews.
 
 
 def run_migrations_offline() -> None:

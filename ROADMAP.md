@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 2 of 10 |
-| Subphases complete | 18/60 (30%) |
-| Next subphase | Phase 3, Subphase 3.6 — Communications and Manual Review |
-| Pending | 42 subphases |
+| Subphases complete | 19/60 (31.67%) |
+| Next subphase | Phase 3, Subphase 3.7 — Business Simulator Integration Testing |
+| Pending | 41 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -74,7 +74,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 3 — Business Simulator
 
-**Progress** — 5/7 subphases complete (71.43%)
+**Progress** — 6/7 subphases complete (85.71%)
 
 **Objective** — Model synthetic business operations on top of the ledger.
 
@@ -93,10 +93,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 3.5 Partial Payment Handling
   - **Scope** — Apply partial payments and track outstanding amounts.
   - **Local verification** — Verify a partial payment leaves the expected balance and invoice status.
-- [ ] 3.6 Communications and Manual Review
+- [x] 3.6 Communications and Manual Review
   - **Scope** — Model synthetic messages and pending human review requests.
   - **Local verification** — Verify review state is recorded without an immediate financial posting.
-- [ ] 3.7 Business simulator integration tests
+- [ ] 3.7 Business Simulator Integration Testing
   - **Scope** — Cover representative workflows spanning records and ledger writes.
   - **Local verification** — Run integration cases for success, failure, and rollback.
 

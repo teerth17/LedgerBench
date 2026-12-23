@@ -326,7 +326,7 @@ def test_immutable_refunds_block_downgrade_with_history(factory, paid, alembic_c
         for statement in (
             "UPDATE refunds SET reason = 'altered' WHERE id = :id",
             "DELETE FROM refunds WHERE id = :id",
-            "TRUNCATE refunds",
+            "TRUNCATE refunds, manual_reviews, manual_review_events",
         ):
             with pytest.raises(IntegrityError) as failure, session.begin_nested():
                 session.execute(text(statement), {"id": refund.id})

@@ -417,7 +417,8 @@ def test_issued_invoice_is_immutable(factory, seeded):
             assert failure.value.orig.diag.constraint_name == "invoice_issued_immutable"
         for statement in (
             "DELETE FROM invoices WHERE id = :id",
-            "TRUNCATE invoices, payments, refunds",
+            "TRUNCATE invoices, payments, refunds, communications, "
+            "manual_reviews, manual_review_events",
         ):
             with pytest.raises(IntegrityError) as failure, session.begin_nested():
                 session.execute(text(statement), {"id": issued.id})

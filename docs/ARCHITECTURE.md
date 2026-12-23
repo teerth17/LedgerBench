@@ -136,6 +136,14 @@ The service locks the run before refreshing and locking the payment. It reads ex
 
 Refund totals use exact integer arithmetic and remain readable in terminal runs. A matching sealed journal may be linked through SQL under the same checks. The model records excess refunds in either execution mode. It leaves approvals and preventive policy to later subphases. Independent ledger reversals do not change refund history or capacity. Downgrade refuses to discard existing refund history.
 
+## Implemented communications and manual review
+
+Communications are immutable, bounded records of simulated email, support tickets, and internal messages. Optional party and invoice links are checked within the selected run at creation. Message content is untrusted and stored verbatim. Sender details have no authentication or financial authorization effect.
+
+A manual review can link a communication, invoice, payment, or refund. PostgreSQL checks that the supplied links describe the same context. Creating a review records an `open` event. A simulated human can move it to `in_review` and then record an immutable `approved`, `rejected`, or `dismissed` decision. Run locks serialize writes with lifecycle changes. The database appends the initial event and applies subsequent decisions from ordered, append-only event rows. Caller-owned transactions and savepoints preserve atomicity. Terminal runs stay readable.
+
+Both the service and database enforce simulated actor labels on transitions. The service validates inputs and maps known database conflicts into domain errors. A SQL caller with write privileges can supply a simulated human label. Approval has no financial effect and changes neither invoices nor payment destinations. Downgrade refuses to discard persisted communications or review history.
+
 ## Planned technology stack
 
 | Area | Technology |
