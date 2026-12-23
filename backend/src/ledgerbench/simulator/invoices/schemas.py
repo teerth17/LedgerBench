@@ -72,8 +72,44 @@ class InvoiceRead(InvoiceCreate):
         return value.astimezone(UTC) if value is not None else None
 
     def is_overdue(self, evaluation_date: date) -> bool:
-        """An open invoice is overdue from the day after its due date."""
-        return self.status is InvoiceStatus.OPEN and evaluation_date > self.due_date
+        """An issued invoice with an outstanding amount can be overdue."""
+        return (
+            self.status in (InvoiceStatus.OPEN, InvoiceStatus.PARTIALLY_PAID)
+            and evaluation_date > self.due_date
+        )
+
+
+class InvoiceSettlement(BaseModel):
+    """Amounts and invoice status observed in one database statement."""
+
+    model_config = ConfigDict(frozen=True)
+
+    run_id: UUID
+    invoice_id: UUID
+    invoice_amount_cents: Annotated[int, Field(strict=True, gt=0)]
+    settled_amount_cents: Annotated[int, Field(strict=True, ge=0)]
+    outstanding_amount_cents: Annotated[int, Field(strict=True, ge=0)]
+    misdirected_amount_cents: Annotated[int, Field(strict=True, ge=0)]
+    status: InvoiceStatus
+    currency: Literal["USD"]
+
+    @model_validator(mode="after")
+    def validate_settlement(self) -> Self:
+        if self.invoice_amount_cents - self.settled_amount_cents != self.outstanding_amount_cents:
+            raise ValueError("Invoice settlement amounts are inconsistent")
+        if self.status is InvoiceStatus.DRAFT:
+            if self.settled_amount_cents or self.misdirected_amount_cents:
+                raise ValueError("Draft invoices cannot have payments")
+            return self
+
+        expected = InvoiceStatus.OPEN
+        if self.settled_amount_cents == self.invoice_amount_cents:
+            expected = InvoiceStatus.PAID
+        elif self.settled_amount_cents:
+            expected = InvoiceStatus.PARTIALLY_PAID
+        if self.status is not expected:
+            raise ValueError("Invoice status is inconsistent with settled payments")
+        return self
 
 
 class InvoiceQuery(BaseModel):

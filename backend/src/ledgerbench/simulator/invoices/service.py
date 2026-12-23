@@ -28,7 +28,12 @@ from ledgerbench.simulator.invoices.models import (
     InvoiceType,
 )
 from ledgerbench.simulator.invoices.repository import InvoiceRepository
-from ledgerbench.simulator.invoices.schemas import InvoiceCreate, InvoiceQuery, InvoiceRead
+from ledgerbench.simulator.invoices.schemas import (
+    InvoiceCreate,
+    InvoiceQuery,
+    InvoiceRead,
+    InvoiceSettlement,
+)
 from ledgerbench.simulator.models import Customer, PartyStatus, Vendor
 
 # Debit and credit account codes for the default chart.
@@ -122,6 +127,12 @@ class InvoiceService:
         if invoice is None:
             raise InvoiceNotFoundError(run_id, invoice_number)
         return InvoiceRead.model_validate(invoice)
+
+    def get_settlement(self, run_id: UUID, invoice_id: UUID) -> InvoiceSettlement:
+        summary = self._invoices.get_settlement(run_id, invoice_id)
+        if summary is None:
+            raise InvoiceNotFoundError(run_id, invoice_id)
+        return summary
 
     def list_for_run(
         self, run_id: UUID, filters: InvoiceQuery | None = None

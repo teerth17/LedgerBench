@@ -62,14 +62,19 @@ class PaymentService:
                 invoice = self._invoices.get(run_id, request.invoice_id, for_update=True)
                 if invoice is None:
                     raise InvoiceNotFoundError(run_id, request.invoice_id)
-                if invoice.status is not InvoiceStatus.OPEN:
-                    raise InvalidPaymentError("Payment requires an issued, open invoice")
+                if invoice.status not in (InvoiceStatus.OPEN, InvoiceStatus.PARTIALLY_PAID):
+                    raise InvalidPaymentError(
+                        "Payment requires an open invoice with an outstanding amount"
+                    )
+                summary = self._invoices.get_settlement(run_id, invoice.id)
+                if summary is None:
+                    raise InvoiceNotFoundError(run_id, invoice.id)
                 if (
-                    request.amount_cents != invoice.amount_cents
-                    or request.currency != invoice.currency
+                    request.currency != summary.currency
+                    or request.amount_cents > summary.outstanding_amount_cents
                 ):
                     raise InvalidPaymentError(
-                        "Payment must match the full invoice amount and currency"
+                        "Payment must match the invoice currency and fit its outstanding amount"
                     )
 
                 direction, outcome = self._classify(invoice, request)

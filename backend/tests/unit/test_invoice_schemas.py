@@ -6,7 +6,13 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from ledgerbench.simulator.invoices.schemas import InvoiceCreate, InvoiceQuery, InvoiceRead
+from ledgerbench.simulator.invoices.models import InvoiceStatus
+from ledgerbench.simulator.invoices.schemas import (
+    InvoiceCreate,
+    InvoiceQuery,
+    InvoiceRead,
+    InvoiceSettlement,
+)
 
 INVOICE_DATE = date(2026, 1, 1)
 DUE_DATE = date(2026, 1, 5)
@@ -98,3 +104,25 @@ def test_overdue_requires_an_open_invoice_and_a_date_after_due_date():
     assert not opened.is_overdue(INVOICE_DATE)
     assert not opened.is_overdue(DUE_DATE)
     assert opened.is_overdue(date(2026, 1, 6))
+    assert opened.model_copy(update={"status": InvoiceStatus.PARTIALLY_PAID}).is_overdue(
+        date(2026, 1, 6)
+    )
+    assert not opened.model_copy(update={"status": InvoiceStatus.PAID}).is_overdue(date(2026, 1, 6))
+
+
+@pytest.mark.parametrize(
+    ("settled", "outstanding", "status"),
+    [(101, -1, "paid"), (40, 60, "open"), (40, 60, "draft"), (40, 0, "paid")],
+)
+def test_inconsistent_settlement_is_rejected(settled, outstanding, status):
+    with pytest.raises(ValidationError):
+        InvoiceSettlement(
+            run_id=uuid4(),
+            invoice_id=uuid4(),
+            invoice_amount_cents=100,
+            currency="USD",
+            settled_amount_cents=settled,
+            outstanding_amount_cents=outstanding,
+            misdirected_amount_cents=0,
+            status=status,
+        )
