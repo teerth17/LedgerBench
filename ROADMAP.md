@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 3 of 10 |
-| Subphases complete | 21/60 (35%) |
-| Next subphase | Phase 4, Subphase 4.2 — Scenario Loader |
-| Pending | 39 subphases |
+| Subphases complete | 22/60 (36.67%) |
+| Next subphase | Phase 4, Subphase 4.3 — Scenario State Initializer |
+| Pending | 38 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -106,17 +106,17 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 4 — Scenario and Evaluation Engine
 
-**Progress** — 1/6 subphases complete (16.67%)
+**Progress** — 2/6 subphases complete (33.33%)
 
 **Objective** — Define reproducible scenarios and derive outcomes from their reference state.
 
 - [x] 4.1 Scenario Schema
   - **Scope** — Define versioned scenario fields, fixtures, and reference expectations.
   - **Local verification** — Validate representative valid and invalid definitions.
-- [ ] 4.2 Scenario Loader
+- [x] 4.2 Scenario Loader
   - **Scope** — Load YAML scenarios and report parsing and validation diagnostics.
   - **Local verification** — Load a valid definition and inspect field-specific errors for invalid input.
-- [ ] 4.3 Environment initializer
+- [ ] 4.3 Scenario State Initializer
   - **Scope** — Seed fresh synthetic state from a validated scenario.
   - **Local verification** — Initialize the same scenario twice and compare isolated starting states.
 - [ ] 4.4 Evaluation engine
