@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 and 2 and Subphases 3.1–3.5 are complete. Subphase 3.6 (Communications and Manual Review) is in progress. Internal services register synthetic parties, issue invoices, process invoice payments, and record simulated customer refunds through the ledger. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 through 3 are complete. Subphase 4.1 (Scenario Schema) is in progress. Internal services register synthetic parties, issue invoices, process invoice payments, and record simulated customer refunds through the ledger. Versioned scenario definitions validate in memory and expose a limited task view. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 ### Chart of accounts
 
@@ -265,9 +265,12 @@ The [backend CI workflow](.github/workflows/backend-ci.yml) runs on pull request
 
 The default Hypothesis profile runs 50 examples per pure property and selects smaller budgets for PostgreSQL tests. An explicit flag enables the optional extended database workload. See [the invariant catalog, test profiles, results, and reproduction commands](docs/LEDGER_INTEGRITY.md).
 
+The business simulator suite reconciles end-to-end workflows and verifies transaction isolation, concurrent mutations, and manual review history. See the [business invariant catalog and reproduction commands](docs/BUSINESS_SIMULATOR_INTEGRITY.md).
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md)
+- [Scenario definition specification](docs/SCENARIO_SPECIFICATION.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Use cases and initial scenarios](docs/USE_CASES.md)
 - [Development roadmap](ROADMAP.md)

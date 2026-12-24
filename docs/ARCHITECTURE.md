@@ -144,6 +144,10 @@ A manual review can link a communication, invoice, payment, or refund. PostgreSQ
 
 Both the service and database enforce simulated actor labels on transitions. The service validates inputs and maps known database conflicts into domain errors. A SQL caller with write privileges can supply a simulated human label. Approval has no financial effect and changes neither invoices nor payment destinations. Downgrade refuses to discard persisted communications or review history.
 
+## Implemented scenario definition schema
+
+Version 1.0 defines typed synthetic fixtures, an ordered history, a business task, declarative evaluation expectations, and execution limits. Validation checks logical references and opening-journal balance in memory. The agent task projection includes only the instruction and explicitly selected untrusted communications. Later loading and initialization will parse definitions and replay historical operations through the simulator services. See the [scenario definition specification](SCENARIO_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
