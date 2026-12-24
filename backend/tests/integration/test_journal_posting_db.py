@@ -10,6 +10,7 @@ from alembic import command
 from alembic.migration import MigrationContext
 from sqlalchemy import inspect, text
 from sqlalchemy.exc import IntegrityError
+from support.ledger_database import seed_legacy_journal_run
 
 from ledgerbench.db.session import create_session_factory
 from ledgerbench.ledger.accounts.service import ChartOfAccountsService
@@ -394,7 +395,7 @@ def test_migration_rejects_legacy_imbalance_and_seals_balanced_history(
     command.upgrade(alembic_config, PREVIOUS)
     factory = create_session_factory(isolated_journal_engine)
     with factory.begin() as session:
-        run_id, accounts = seed_run(session)
+        run_id, accounts = seed_legacy_journal_run(session, "test-posting")
         journal_id = direct_header(session, run_id)
         direct_line(session, run_id, journal_id, accounts["1000"], "debit", 100, 1)
 

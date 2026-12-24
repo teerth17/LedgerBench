@@ -1,10 +1,12 @@
 """Real-session operations and reconciliation shared by integrity integration tests."""
 
 from dataclasses import dataclass, field
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
+from ledgerbench.ledger.accounts.defaults import DEFAULT_ACCOUNTS
+from ledgerbench.ledger.accounts.models import LedgerAccount
 from ledgerbench.ledger.accounts.service import ChartOfAccountsService
 from ledgerbench.ledger.balances.service import LedgerBalanceService
 from ledgerbench.ledger.journal.models import JournalEntry, JournalTransaction
@@ -50,6 +52,25 @@ def new_run(session, mode):
     accounts = {account.code: account.id for account in chart}
     assert {account.code: account.account_type.value for account in chart} == ACCOUNT_KINDS
     return TestRun(run_id, accounts)
+
+
+def seed_legacy_journal_run(session, scenario_key):
+    """Populate the shared run and chart columns of historical journal revisions."""
+    run_id = uuid4()
+    session.execute(
+        text("""
+            INSERT INTO benchmark_runs (id, scenario_key, scenario_version, model_provider,
+                model_name, execution_mode, status, started_at)
+            VALUES (:id, :key, '1', 'synthetic', 'legacy-test', 'protected', 'initializing', now())
+        """),
+        {"id": run_id, "key": scenario_key},
+    )
+    accounts = [
+        LedgerAccount(run_id=run_id, **definition.model_dump()) for definition in DEFAULT_ACCOUNTS
+    ]
+    session.add_all(accounts)
+    session.flush()
+    return run_id, {account.code: account.id for account in accounts}
 
 
 def reconcile(session, run, *, individual=False):

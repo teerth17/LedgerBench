@@ -42,7 +42,9 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 3 and Subphase 4.1 are complete. Subphase 4.2 (Scenario Loader) is in progress. Internal services register synthetic parties, issue invoices, process invoice payments, and record simulated customer refunds through the ledger. Versioned definitions load from a restricted local YAML subset into a read-only registry with source and content fingerprints. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 through 3 and Subphases 4.1–4.2 are complete. Subphase 4.3 (Scenario State Initializer) is in progress. Internal services load versioned synthetic definitions and initialize caller-created benchmark runs through the ledger and simulator. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+
+Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 
 ### Chart of accounts
 

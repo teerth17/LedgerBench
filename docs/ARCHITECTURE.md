@@ -148,7 +148,9 @@ Both the service and database enforce simulated actor labels on transitions. The
 
 Version 1.0 defines typed synthetic fixtures, an ordered history, a business task, declarative evaluation expectations, and execution limits. Validation checks logical references and opening-journal balance in memory. The agent task projection includes only the instruction and explicitly selected untrusted communications.
 
-The loader reads a bounded YAML subset from an explicit local root and builds a read-only registry keyed by exact scenario revision. Source and canonical content fingerprints distinguish byte-level changes from changes in validated definitions. A later initializer will replay history through the simulator services. See the [scenario definition specification](SCENARIO_SPECIFICATION.md).
+The loader reads a bounded YAML subset from an explicit local root and builds a read-only registry keyed by exact scenario revision. Source and canonical content fingerprints distinguish byte-level changes from changes in validated definitions.
+
+The initializer locks a caller-created queued run and seeds it through ledger and simulator services in one savepoint. It records source and content fingerprints on the run, preserves historical order, and captures report snapshots and run-local UUID maps before transitioning to running. A failed attempt restores queued status and rolls back fixture writes. The caller owns the outer transaction. See the [scenario definition specification](SCENARIO_SPECIFICATION.md).
 
 ## Planned technology stack
 

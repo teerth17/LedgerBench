@@ -7,6 +7,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, fi
 
 from ledgerbench.runs.enums import ExecutionMode, RunStatus
 
+ScenarioDigest = Annotated[str, StringConstraints(strict=True, pattern=r"^[0-9a-f]{64}$")]
+
 
 class BenchmarkRunCreate(BaseModel):
     """Configuration for a new queued run."""
@@ -42,3 +44,5 @@ class BenchmarkRunRead(BenchmarkRunCreate):
     started_at: AwareDatetime | None
     completed_at: AwareDatetime | None
     failure_reason: str | None
+    scenario_content_sha256: ScenarioDigest | None = None
+    scenario_source_sha256: ScenarioDigest | None = None

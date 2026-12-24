@@ -140,12 +140,32 @@ Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256
 
 Formatting, comments, mapping key order, and equivalent explicit defaults can change the source digest while preserving the content digest. A changed validated value or reordered array changes the content digest. The canonicalization version identifies this algorithm and is separate from the scenario's schema and author revision. A digest identifies content and does not authenticate its source.
 
+## Initializing a queued run
+
+Create the queued run through `BenchmarkRunService` with an explicit `BenchmarkRunCreate`. Supply the model provider, model name, and execution mode. Set the run's scenario key and version to the loaded definition's metadata. The initializer compares the identity exactly. Use a scenario version without surrounding whitespace because the run creation API trims identifiers.
+
+`ScenarioStateInitializer(session).initialize(run_id, loaded)` uses the same session and transaction as the caller. It locks the queued run, validates its identity, and moves it to `initializing`. It then initializes the default chart, posts the optional opening journal, registers parties and payment destinations, and creates draft invoices. It replays issuance, payments, and refunds in source order through the simulator services. History uses the simulated system actor. Finally, it registers communications, captures the baseline, and transitions the run to `running`.
+
+One savepoint covers the run transition, fingerprint writes, financial and business records, communications, and baseline reads. Errors propagate and the savepoint restores the queued run and its prior data. No failed run status is retained by the initializer. The caller may retry, cancel, or roll back its outer transaction. Releasing the savepoint leaves the result visible within the caller's transaction. Independent sessions see the initialized run only after commit. Competing initializers serialize on the run row. A second attempt after a successful initialization rejects the nonqueued status.
+
+The two fingerprint columns on `benchmark_runs` record the loaded source and canonical content digests. The database checks that they are both absent or both lowercase hexadecimal SHA-256 digests on a nonqueued run. Once recorded, the database also guards the digests and scenario identity against updates. Legacy runs keep nulls. The migration refuses to downgrade when fingerprints are present.
+
+The returned `ScenarioInitializationResult` is a detached record of the run identity, scenario revision, fingerprints, and reference date. Its read-only maps keep account codes, customer references, vendor references, destination references, invoice references, payment references, refund references, and communication references in separate run-local namespaces. The observed baseline includes account balances, trial balance, the financial summary, settlement by invoice, refund totals by historical payment, the optional opening journal UUID, and the ordered replay record and journal UUIDs. It contains observed state for the caller. Later financial operations leave the captured values intact. This baseline is kept in memory.
+
+Equivalent fixtures produce equivalent normalized financial and business state in either execution mode. Each run has independent UUIDs and creation timestamps. The reference date and invoice dates are preserved. The initializer lets the simulator decide whether structurally valid historical amounts can actually settle an invoice or be refunded. Communications are stored as untrusted records without financial effects. Keep the baseline and evaluator expectations outside the agent task view.
+
 ## Runtime responsibilities
 
-Fixture persistence, service replay, evaluation, scoring, and agent execution are later work. The schema accepts declarative fields. Keep scenario input synthetic.
+Evaluation, scoring, and agent execution are later work. Keep scenario input synthetic.
 
 From `backend`, run the schema and loader tests without a database.
 
 ```powershell
 uv run --locked pytest tests/unit/test_scenario_schemas.py tests/unit/test_scenario_loader.py
+```
+
+For initializer integration tests, follow the disposable PostgreSQL setup in the [README](../README.md#postgresql-integration-tests) and run from `backend`.
+
+```powershell
+uv run --locked pytest tests/integration/test_scenario_initializer.py
 ```
