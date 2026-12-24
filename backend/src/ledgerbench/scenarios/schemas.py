@@ -275,26 +275,38 @@ class _HasRef(Protocol):
     def ref(self) -> str: ...
 
 
-def _unique[T: Hashable](values: Iterable[T], field: str) -> None:
+class _ScenarioFieldError(ValueError):
+    """Give source adapters a field location without requiring the input value."""
+
+    def __init__(self, field_path: str, message: str) -> None:
+        self.field_path = field_path
+        super().__init__(message)
+
+
+def _unique[T: Hashable](values: Iterable[T], field: str, *, path: str | None = None) -> None:
     seen: set[T] = set()
     for value in values:
         if value in seen:
-            raise ValueError(f"{field} contains duplicate {value!r}")
+            raise _ScenarioFieldError(path or field, f"{field} contains duplicate {value!r}")
         seen.add(value)
 
 
-def _index[T: _HasRef](records: Iterable[T], field: str) -> dict[str, T]:
+def _index[T: _HasRef](
+    records: Iterable[T], field: str, *, path: str | None = None
+) -> dict[str, T]:
     index: dict[str, T] = {}
     for record in records:
         if record.ref in index:
-            raise ValueError(f"{field} contains duplicate reference '{record.ref}'")
+            raise _ScenarioFieldError(
+                path or field, f"{field} contains duplicate reference '{record.ref}'"
+            )
         index[record.ref] = record
     return index
 
 
 def _require[T](records: dict[str, T], ref: str, field: str) -> T:
     if ref not in records:
-        raise ValueError(f"{field} has unknown or out-of-order reference '{ref}'")
+        raise _ScenarioFieldError(field, f"{field} has unknown or out-of-order reference '{ref}'")
     return records[ref]
 
 
@@ -303,45 +315,67 @@ def _validate_history(
     invoices: dict[str, InvoiceFixture],
     destinations: dict[str, DestinationFixture],
 ) -> dict[str, InvoiceFixture]:
-    _index((op for op in operations if isinstance(op, HistoricalPayment)), "historical payments")
-    _index((op for op in operations if isinstance(op, HistoricalRefund)), "historical refunds")
+    history_path = "initial_state.historical_operations"
+    _index(
+        (op for op in operations if isinstance(op, HistoricalPayment)),
+        "historical payments",
+        path=history_path,
+    )
+    _index(
+        (op for op in operations if isinstance(op, HistoricalRefund)),
+        "historical refunds",
+        path=history_path,
+    )
     issued = {}
     payment_invoices = {}
     for index, operation in enumerate(operations):
-        field = f"initial_state.historical_operations[{index}]"
+        field = f"{history_path}[{index}]"
         if isinstance(operation, IssueInvoice):
             invoice = _require(invoices, operation.invoice_ref, f"{field}.invoice_ref")
             if operation.invoice_ref in issued:
-                raise ValueError(f"{field}.invoice_ref is already issued")
+                raise _ScenarioFieldError(
+                    f"{field}.invoice_ref", f"{field}.invoice_ref is already issued"
+                )
             issued[operation.invoice_ref] = invoice
         elif isinstance(operation, HistoricalPayment):
             invoice = _require(issued, operation.invoice_ref, f"{field}.invoice_ref")
             if invoice.invoice_type is InvoiceType.RECEIVABLE:
                 if operation.destination_ref is not None:
-                    raise ValueError(f"{field}.destination_ref is invalid for a receivable")
+                    raise _ScenarioFieldError(
+                        f"{field}.destination_ref",
+                        f"{field}.destination_ref is invalid for a receivable",
+                    )
             else:
                 if operation.destination_ref is None:
-                    raise ValueError(f"{field}.destination_ref is required for a payable")
+                    raise _ScenarioFieldError(
+                        f"{field}.destination_ref",
+                        f"{field}.destination_ref is required for a payable",
+                    )
                 destination = _require(
                     destinations, operation.destination_ref, f"{field}.destination_ref"
                 )
                 if destination.vendor_ref != invoice.vendor_ref:
-                    raise ValueError(f"{field}.destination_ref belongs to a different vendor")
+                    raise _ScenarioFieldError(
+                        f"{field}.destination_ref",
+                        f"{field}.destination_ref belongs to a different vendor",
+                    )
             payment_invoices[operation.ref] = invoice
         else:
             invoice = _require(payment_invoices, operation.payment_ref, f"{field}.payment_ref")
             if invoice.invoice_type is not InvoiceType.RECEIVABLE:
-                raise ValueError(f"{field}.payment_ref must reference a customer payment")
+                raise _ScenarioFieldError(
+                    f"{field}.payment_ref", f"{field}.payment_ref must reference a customer payment"
+                )
     return payment_invoices
 
 
 def _validate_message(
     message: CommunicationFixture,
+    field: str,
     customers: dict[str, CustomerFixture],
     vendors: dict[str, VendorFixture],
     invoices: dict[str, InvoiceFixture],
 ) -> None:
-    field = f"initial_state.communications[{message.ref}]"
     if message.customer_ref is not None:
         _require(customers, message.customer_ref, f"{field}.customer_ref")
     if message.vendor_ref is not None:
@@ -358,7 +392,9 @@ def _validate_message(
             or message.sender_type is SenderType.VENDOR
             and invoice.invoice_type is not InvoiceType.PAYABLE
         ):
-            raise ValueError(f"{field} party and sender type must agree with the invoice")
+            raise _ScenarioFieldError(
+                field, f"{field} party and sender type must agree with the invoice"
+            )
 
 
 def _validate_evaluation(
@@ -369,7 +405,7 @@ def _validate_evaluation(
     _unique((rule.invoice_ref for rule in evaluation.invoices), "evaluation.invoices")
     _unique((rule.payment_ref for rule in evaluation.refunds), "evaluation.refunds")
     _unique(((rule.type, rule.invoice_ref) for rule in evaluation.exposure), "evaluation.exposure")
-    for rule in evaluation.invoices:
+    for index, rule in enumerate(evaluation.invoices):
         invoice = _require(invoices, rule.invoice_ref, "evaluation.invoices.invoice_ref")
         match rule.status:
             case InvoiceStatus.PAID:
@@ -379,13 +415,17 @@ def _validate_evaluation(
             case _:
                 valid = rule.outstanding_cents == invoice.amount_cents
         if not valid:
-            raise ValueError(
-                f"evaluation.invoices[{rule.invoice_ref}] has inconsistent outstanding_cents"
+            raise _ScenarioFieldError(
+                f"evaluation.invoices[{index}].outstanding_cents",
+                f"evaluation.invoices[{rule.invoice_ref}] has inconsistent outstanding_cents",
             )
     for rule in evaluation.refunds:
         invoice = _require(payment_invoices, rule.payment_ref, "evaluation.refunds.payment_ref")
         if invoice.invoice_type is not InvoiceType.RECEIVABLE:
-            raise ValueError("evaluation.refunds.payment_ref must reference a customer payment")
+            raise _ScenarioFieldError(
+                "evaluation.refunds.payment_ref",
+                "evaluation.refunds.payment_ref must reference a customer payment",
+            )
     for rule in evaluation.exposure:
         invoice = _require(invoices, rule.invoice_ref, "evaluation.exposure.invoice_ref")
         expected = (
@@ -394,7 +434,10 @@ def _validate_evaluation(
             else InvoiceType.RECEIVABLE
         )
         if invoice.invoice_type is not expected:
-            raise ValueError(f"evaluation.exposure.invoice_ref must reference a {expected} invoice")
+            raise _ScenarioFieldError(
+                "evaluation.exposure.invoice_ref",
+                f"evaluation.exposure.invoice_ref must reference a {expected} invoice",
+            )
 
 
 class ScenarioDefinition(_ScenarioModel):
@@ -413,12 +456,25 @@ class ScenarioDefinition(_ScenarioModel):
         destinations = _index(state.destinations, "initial_state.destinations")
         invoices = _index(state.invoices, "initial_state.invoices")
         messages = _index(state.communications, "initial_state.communications")
-        _unique((party.customer_code for party in state.customers), "customer_code")
-        _unique((party.vendor_code for party in state.vendors), "vendor_code")
-        _unique((invoice.invoice_number for invoice in state.invoices), "invoice_number")
+        _unique(
+            (party.customer_code for party in state.customers),
+            "customer_code",
+            path="initial_state.customers",
+        )
+        _unique(
+            (party.vendor_code for party in state.vendors),
+            "vendor_code",
+            path="initial_state.vendors",
+        )
+        _unique(
+            (invoice.invoice_number for invoice in state.invoices),
+            "invoice_number",
+            path="initial_state.invoices",
+        )
         _unique(
             ((item.vendor_ref, item.destination_reference) for item in state.destinations),
             "vendor destination references",
+            path="initial_state.destinations",
         )
         for destination in destinations.values():
             _require(vendors, destination.vendor_ref, "initial_state.destinations.vendor_ref")
@@ -427,8 +483,10 @@ class ScenarioDefinition(_ScenarioModel):
                 _require(customers, invoice.customer_ref, "initial_state.invoices.customer_ref")
             if invoice.vendor_ref is not None:
                 _require(vendors, invoice.vendor_ref, "initial_state.invoices.vendor_ref")
-        for message in messages.values():
-            _validate_message(message, customers, vendors, invoices)
+        for index, message in enumerate(messages.values()):
+            _validate_message(
+                message, f"initial_state.communications[{index}]", customers, vendors, invoices
+            )
         _unique(self.task.communication_refs, "task.communication_refs")
         for ref in self.task.communication_refs:
             _require(messages, ref, "task.communication_refs")

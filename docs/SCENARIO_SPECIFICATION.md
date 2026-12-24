@@ -102,12 +102,50 @@ This synthetic partial-payment case is an example of the data passed to the mode
 }
 ```
 
+## Loading and registry
+
+Pass an absolute local directory as the scenario root. `load_scenario(path, root=root)` loads one file. The path can be relative to the root or absolute within it. Parent traversal, network and device roots, and ambiguous Windows components are rejected. `ScenarioRegistry.from_directory(root)` recursively discovers `.yaml` and `.yml` files, with case-insensitive extensions. It ignores unrelated file types and sorts scenarios by slash-separated relative path, using case-sensitive text order.
+
+A missing or inaccessible root raises a discovery error. An empty root returns an empty registry. The loader rejects a linked root, linked scenario files, and single-file paths through linked directories. Discovery skips linked directories and checks Windows reparse points. Use a stable local directory tree. Path checks and file identity checks catch static escapes and file substitutions, but the loader is not a filesystem sandbox against concurrent changes by a process with write access to the tree.
+
+A registry is a read-only snapshot. A file error or a duplicate exact `(metadata.key, metadata.version)` aborts construction. Identical duplicate files are also rejected. To select a version, call `registry.get(key, version)`. `registry.list_versions(key)` returns lexical version strings, or an empty tuple for an unknown key. `registry.list_scenarios()` returns the source-path order. Version strings do not imply precedence and there is no latest-version lookup.
+
+### YAML subset and limits
+
+Each source must be UTF-8 and contain exactly one YAML mapping document. Mappings require string keys. The restricted PyYAML safe loader rejects duplicate keys, explicit tags, anchors, aliases, and merge keys. Comments and block or flow collections are supported. Plain scalar resolution recognizes lowercase `true`, `false`, `null`, empty values, and JSON-style decimal numbers. Dates and other plain scalars are treated as strings. Quote numeric-looking strings where the schema expects text, including the schema version. Quoted amounts stay strings and fail monetary validation. Nonfinite numeric values are rejected.
+
+| Limit | Default |
+| --- | ---: |
+| Source bytes per file | 1 MiB (1,048,576 bytes) |
+| YAML nesting depth, including the root node | 32 |
+| YAML nodes per document, including mapping keys | 50,000 |
+| Scenario files per registry | 1,000 |
+
+Integer scalars accept up to 19 decimal digits before schema bounds apply. The loader checks the file size before reading and limits the actual read. It checks depth and node count during YAML composition. Discovery applies the file limit before validating any definitions. The resulting mapping is validated by the versioned scenario model.
+
+### Diagnostics
+
+The loader raises typed discovery, read, parse, validation, duplicate-identity, and not-found errors. Errors identify the source path or registry root. Parse errors show one-based line and column when PyYAML provides a location. Validation issues provide a field path and error code. The rendered diagnostics omit token excerpts, validation input values, and custom validation messages that might contain private fixture data.
+
+### Fingerprints
+
+Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256`, and a `definition` property. The property reconstructs a fresh typed definition each time, so mutating a returned object cannot alter the registered fingerprint.
+
+`source_sha256` is the lowercase hexadecimal SHA-256 digest of the exact file bytes, including any comments, byte-order mark, or line endings. `content_sha256` is the digest of the validated canonical JSON, using the following **canonicalization version 1** rules.
+
+1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Dates become ISO calendar dates, and enum fields become their values.
+2. Sort object keys lexically at all levels and preserve array order.
+3. Use compact separators, unescaped Unicode where JSON permits it, and UTF-8 without a byte-order mark. Reject nonfinite values. Perform no additional Unicode normalization.
+4. Hash those JSON bytes. Source paths and other loader metadata are outside the canonical payload.
+
+Formatting, comments, mapping key order, and equivalent explicit defaults can change the source digest while preserving the content digest. A changed validated value or reordered array changes the content digest. The canonicalization version identifies this algorithm and is separate from the scenario's schema and author revision. A digest identifies content and does not authenticate its source.
+
 ## Runtime responsibilities
 
-YAML parsing, discovery, diagnostics across files, content hashing, fixture persistence, service replay, evaluation, scoring, and agent execution are later work. The schema accepts declarative fields and has no expression or query interface. Keep scenario input synthetic.
+Fixture persistence, service replay, evaluation, scoring, and agent execution are later work. The schema accepts declarative fields. Keep scenario input synthetic.
 
-From `backend`, run the schema tests without a database.
+From `backend`, run the schema and loader tests without a database.
 
 ```powershell
-uv run --locked pytest tests/unit/test_scenario_schemas.py
+uv run --locked pytest tests/unit/test_scenario_schemas.py tests/unit/test_scenario_loader.py
 ```
