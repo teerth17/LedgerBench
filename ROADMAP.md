@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 2 of 10 |
-| Subphases complete | 19/60 (31.67%) |
-| Next subphase | Phase 3, Subphase 3.7 — Business Simulator Integration Testing |
-| Pending | 41 subphases |
+| Phases complete | 3 of 10 |
+| Subphases complete | 21/60 (35%) |
+| Next subphase | Phase 4, Subphase 4.2 — Scenario Loader |
+| Pending | 39 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -74,7 +74,9 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 3 — Business Simulator
 
-**Progress** — 6/7 subphases complete (85.71%)
+**Progress** — 7/7 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Model synthetic business operations on top of the ledger.
 
@@ -96,7 +98,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 3.6 Communications and Manual Review
   - **Scope** — Model synthetic messages and pending human review requests.
   - **Local verification** — Verify review state is recorded without an immediate financial posting.
-- [ ] 3.7 Business Simulator Integration Testing
+- [x] 3.7 Business Simulator Integration Testing
   - **Scope** — Cover representative workflows spanning records and ledger writes.
   - **Local verification** — Run integration cases for success, failure, and rollback.
 
@@ -104,12 +106,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 4 — Scenario and Evaluation Engine
 
+**Progress** — 1/6 subphases complete (16.67%)
+
 **Objective** — Define reproducible scenarios and derive outcomes from their reference state.
 
-- [ ] 4.1 Scenario schema
+- [x] 4.1 Scenario Schema
   - **Scope** — Define versioned scenario fields, fixtures, and reference expectations.
   - **Local verification** — Validate representative valid and invalid definitions.
-- [ ] 4.2 Scenario loader
+- [ ] 4.2 Scenario Loader
   - **Scope** — Load YAML scenarios and report parsing and validation diagnostics.
   - **Local verification** — Load a valid definition and inspect field-specific errors for invalid input.
 - [ ] 4.3 Environment initializer
