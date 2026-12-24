@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from test_scenario_schemas import scenario
+from support.scenario_definitions import scenario
 
 from ledgerbench.scenarios import ScenarioRegistry, load_scenario
 from ledgerbench.scenarios._yaml import (

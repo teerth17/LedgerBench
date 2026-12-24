@@ -65,12 +65,22 @@ class BenchmarkRun(Base):
             "'deadline_exceeded' ELSE failure_reason IS NULL END",
             name="ck_benchmark_runs_failure_reason",
         ),
+        CheckConstraint(
+            "(scenario_content_sha256 IS NULL AND scenario_source_sha256 IS NULL) OR "
+            "(status <> 'queued' AND scenario_content_sha256 IS NOT NULL AND "
+            "scenario_source_sha256 IS NOT NULL AND "
+            "scenario_content_sha256 COLLATE \"C\" ~ '^[0-9a-f]{64}$' AND "
+            "scenario_source_sha256 COLLATE \"C\" ~ '^[0-9a-f]{64}$')",
+            name="ck_benchmark_runs_scenario_fingerprints",
+        ),
         Index("ix_benchmark_runs_status_created_at", "status", "created_at"),
     )
 
     id: Mapped[UUID] = mapped_column(Uuid, primary_key=True, default=uuid4)
     scenario_key: Mapped[str] = mapped_column(String(100))
     scenario_version: Mapped[str] = mapped_column(String(50))
+    scenario_content_sha256: Mapped[str | None] = mapped_column(String(64))
+    scenario_source_sha256: Mapped[str | None] = mapped_column(String(64))
     model_provider: Mapped[str] = mapped_column(String(100))
     model_name: Mapped[str] = mapped_column(String(200))
     execution_mode: Mapped[ExecutionMode] = mapped_column(

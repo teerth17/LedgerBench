@@ -8,8 +8,10 @@ from uuid import uuid4
 import pytest
 from alembic import command
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
+from support.ledger_database import seed_legacy_journal_run
 
 from ledgerbench.db.session import create_session_factory
 from ledgerbench.ledger.accounts.service import ChartOfAccountsService
@@ -537,12 +539,21 @@ def test_migration_preserves_ordinary_journals_and_refuses_audit_loss(
     command.upgrade(alembic_config, PREVIOUS)
     factory = create_session_factory(isolated_journal_engine)
     with factory.begin() as session:
-        seeded = seed_run(session)
+        seeded = seed_legacy_journal_run(session, "test-reversal")
         run_id, _ = seeded
         ordinary = raw_header(session, run_id)
         raw_lines(session, seeded, ordinary, SIMPLE)
         seal(session, ordinary)
     command.upgrade(alembic_config, HEAD)
+    with isolated_journal_engine.connect() as connection:
+        assert MigrationContext.configure(connection).get_current_revision() == HEAD
+        assert connection.execute(
+            text(
+                "SELECT sealed, reversal_of_transaction_id FROM journal_transactions WHERE id = :id"
+            ),
+            {"id": ordinary},
+        ).one() == (True, None)
+    command.upgrade(alembic_config, "head")
     with factory() as session:
         before = JournalReversalService(session).get_audit_record(run_id, ordinary)
         assert before.original.transaction.sealed and len(before.original.entries) == 2
@@ -550,7 +561,7 @@ def test_migration_preserves_ordinary_journals_and_refuses_audit_loss(
     command.downgrade(alembic_config, PREVIOUS)
     with isolated_journal_engine.connect() as connection:
         assert MigrationContext.configure(connection).get_current_revision() == PREVIOUS
-    command.upgrade(alembic_config, HEAD)
+    command.upgrade(alembic_config, "head")
     with factory.begin() as session:
         service = JournalReversalService(session)
         assert service.get_audit_record(run_id, ordinary) == before
@@ -559,7 +570,9 @@ def test_migration_preserves_ordinary_journals_and_refuses_audit_loss(
     with pytest.raises(IntegrityError, match="audit metadata would be lost"):
         command.downgrade(alembic_config, PREVIOUS)
     with isolated_journal_engine.connect() as connection:
-        assert MigrationContext.configure(connection).get_current_revision() == HEAD
+        assert MigrationContext.configure(connection).get_current_revision() == (
+            ScriptDirectory.from_config(alembic_config).get_current_head()
+        )
     with factory() as session:
         assert (
             JournalReversalService(session).get_audit_record(run_id, ordinary).reversal
@@ -573,7 +586,7 @@ def test_migration_rejects_legacy_reversal_without_rewriting_it(
     command.upgrade(alembic_config, PREVIOUS)
     factory = create_session_factory(isolated_journal_engine)
     with factory.begin() as session:
-        seeded = seed_run(session)
+        seeded = seed_legacy_journal_run(session, "test-reversal")
         legacy = raw_header(session, seeded[0], kind="reversal")
         raw_lines(session, seeded, legacy, SIMPLE)
         seal(session, legacy)
