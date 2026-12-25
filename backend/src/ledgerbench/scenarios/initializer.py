@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from uuid import UUID
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ledgerbench.ledger.accounts.service import ChartOfAccountsService
@@ -31,6 +32,7 @@ from ledgerbench.simulator.payments.schemas import PaymentCreate
 from ledgerbench.simulator.payments.service import PaymentService
 from ledgerbench.simulator.refunds.schemas import RefundCreate
 from ledgerbench.simulator.refunds.service import RefundService
+from ledgerbench.simulator.reviews.models import ManualReview
 from ledgerbench.simulator.schemas import (
     CustomerCreate,
     VendorCreate,
@@ -308,4 +310,7 @@ class ScenarioStateInitializer:
             ),
             opening_journal_id=opening_journal_id,
             historical_records=history,
+            review_ids=frozenset(
+                self._session.scalars(select(ManualReview.id).where(ManualReview.run_id == run_id))
+            ),
         )

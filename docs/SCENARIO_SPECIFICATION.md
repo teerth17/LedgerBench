@@ -156,7 +156,7 @@ Equivalent fixtures produce equivalent normalized financial and business state i
 
 ## Runtime responsibilities
 
-Evaluation, scoring, and agent execution are later work. Keep scenario input synthetic.
+The evaluator compares a consistent final-state snapshot with this contract. It uses historical operation and review IDs from the initializer to separate execution activity from fixtures. See the [financial evaluation specification](EVALUATION_SPECIFICATION.md). Agent execution remains later work. Keep scenario input synthetic.
 
 From `backend`, run the schema and loader tests without a database.
 

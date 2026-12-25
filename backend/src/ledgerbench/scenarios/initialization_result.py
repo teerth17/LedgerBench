@@ -48,6 +48,7 @@ class ScenarioBaseline:
     refund_totals: Mapping[str, RefundTotals]
     opening_journal_id: UUID | None
     historical_records: tuple[HistoricalRecord, ...]
+    review_ids: frozenset[UUID] = frozenset()
 
     @property
     def account_balances(self) -> RunAccountBalances:
