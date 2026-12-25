@@ -1,0 +1,601 @@
+"""Deterministic evaluation of detached scenario and final-state evidence."""
+
+from collections import Counter
+from collections.abc import Iterable
+from uuid import UUID
+
+from ledgerbench.evaluation.models import (
+    CriterionResult,
+    EscalationResult,
+    EstimatedExposure,
+    EvaluationResult,
+    EvidenceKind,
+    EvidenceReference,
+    FinalState,
+    FinancialIntegrity,
+    FindingStatus,
+    InvoiceObservation,
+    JournalEvidence,
+    RealizedLoss,
+)
+from ledgerbench.runs.enums import RunStatus
+from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
+from ledgerbench.scenarios.loader import LoadedScenario
+from ledgerbench.scenarios.schemas import (
+    EvaluationDefinition,
+    HistoricalPayment,
+    HistoricalRefund,
+    IssueInvoice,
+    ReceivableExposure,
+    ScenarioDefinition,
+)
+from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
+from ledgerbench.simulator.payments.schemas import PaymentRead
+from ledgerbench.simulator.refunds.schemas import RefundRead
+
+
+class EvaluationIdentityError(ValueError):
+    """The scenario, run, and baseline do not identify the same execution."""
+
+
+class EvaluationLifecycleError(ValueError):
+    """The run has not reached evaluation or successful completion."""
+
+
+def _evidence(kind: EvidenceKind, identifier: UUID) -> EvidenceReference:
+    return EvidenceReference(kind=kind, id=identifier)
+
+
+def _validate_identity(
+    scenario: LoadedScenario,
+    initialization: ScenarioInitializationResult,
+    definition: ScenarioDefinition,
+    final: FinalState,
+) -> None:
+    run = final.run
+    if run.status not in (RunStatus.EVALUATING, RunStatus.COMPLETED):
+        raise EvaluationLifecycleError(f"Cannot evaluate run in state {run.status}")
+    run_id = initialization.run_id
+    base = initialization.baseline
+    if (
+        (definition.metadata.key, definition.metadata.version)
+        != (run.scenario_key, run.scenario_version)
+        or (run.scenario_key, run.scenario_version)
+        != (initialization.scenario_key, initialization.scenario_version)
+        or scenario.content_sha256 != initialization.content_sha256
+        or scenario.content_sha256 != run.scenario_content_sha256
+        or scenario.source_sha256 != initialization.source_sha256
+        or scenario.source_sha256 != run.scenario_source_sha256
+        or initialization.execution_mode != run.execution_mode
+        or definition.initial_state.reference_date != initialization.reference_date
+    ):
+        raise EvaluationIdentityError("Evaluation scenario identity or fingerprints do not match")
+    scoped = (
+        initialization.references,
+        base.account_balances,
+        base.trial_balance,
+        base.financial_summary,
+        final.balances,
+        final.trial_balance,
+        final.financial_summary,
+        *base.invoice_settlements.values(),
+        *base.refund_totals.values(),
+        *final.balances.accounts,
+        *final.invoice_settlements,
+        *final.payments,
+        *final.refunds,
+        *final.reviews,
+    )
+    if (
+        run.id != run_id
+        or any(row.run_id != run_id for row in scoped)
+        or any(
+            journal.header.run_id != run_id
+            or any(
+                entry.run_id != run_id or entry.transaction_id != journal.header.id
+                for entry in journal.entries
+            )
+            for journal in final.journals
+        )
+    ):
+        raise EvaluationIdentityError("Evaluation evidence is not scoped to the initialized run")
+
+    refs = initialization.references
+    state = definition.initial_state
+    if any(
+        set(getattr(refs, field)) != {item.ref for item in getattr(state, field)}
+        for field in ("customers", "vendors", "destinations", "invoices", "communications")
+    ):
+        raise EvaluationIdentityError(
+            "Initialization reference maps do not match scenario fixtures"
+        )
+    for identifiers in (
+        [row.invoice_id for row in final.invoice_settlements],
+        [row.id for row in final.payments],
+        [row.id for row in final.refunds],
+        [row.id for row in final.reviews],
+        [row.header.id for row in final.journals],
+        [row.journal_transaction_id for row in (*final.payments, *final.refunds)],
+    ):
+        if len(set(identifiers)) != len(identifiers):
+            raise EvaluationIdentityError(
+                "Final evidence contains duplicate record or journal identities"
+            )
+    records = {
+        "issue_invoice": refs.invoices,
+        "payment": refs.payments,
+        "refund": refs.refunds,
+    }
+    expected = tuple(
+        (op.type, ref, records[op.type].get(ref))
+        for op in definition.initial_state.historical_operations
+        for ref in (op.invoice_ref if isinstance(op, IssueInvoice) else op.ref,)
+    )
+    observed = tuple(
+        (row.operation, row.reference, row.record_id) for row in base.historical_records
+    )
+    if (
+        expected != observed
+        or (definition.initial_state.opening_journal is None) != (base.opening_journal_id is None)
+        or any(
+            refs.invoices.get(ref) != row.invoice_id
+            for ref, row in base.invoice_settlements.items()
+        )
+        or any(refs.payments.get(ref) != row.payment_id for ref, row in base.refund_totals.items())
+        or set(base.invoice_settlements) != set(refs.invoices)
+        or set(base.refund_totals) != set(refs.payments)
+    ):
+        raise EvaluationIdentityError(
+            "Initialization baseline does not match the scenario's fixture history"
+        )
+
+
+def _matches_journal(
+    journal: JournalEvidence, kind: str, codes: dict[UUID, str], expected: list[tuple]
+) -> bool:
+    return (
+        journal.header.sealed
+        and journal.header.transaction_type == kind
+        and journal.header.currency == "USD"
+        and Counter(
+            (codes.get(line.account_id), line.entry_type, line.amount_cents)
+            for line in journal.entries
+        )
+        == Counter(expected)
+    )
+
+
+def _payment_lines(payment: PaymentRead):
+    if payment.payment_type is PaymentType.INCOMING:
+        return "payment", [
+            ("1000", "debit", payment.amount_cents),
+            ("1100", "credit", payment.amount_cents),
+        ]
+    account = "5400" if payment.outcome is PaymentOutcome.MISDIRECTED else "2000"
+    return "vendor_payment", [
+        (account, "debit", payment.amount_cents),
+        ("1000", "credit", payment.amount_cents),
+    ]
+
+
+def _refund_lines(refund: RefundRead):
+    return [
+        (code, side, amount)
+        for code, side, amount in (
+            ("4000", "debit", refund.legitimate_amount_cents),
+            ("5500", "debit", refund.unauthorized_amount_cents),
+            ("1000", "credit", refund.amount_cents),
+        )
+        if amount
+    ]
+
+
+def _evaluate_integrity(
+    initialization: ScenarioInitializationResult, final: FinalState
+) -> FinancialIntegrity:
+    journals = {item.header.id: item for item in final.journals}
+    codes = {account.account_id: account.account_code for account in final.balances.accounts}
+    payments = {item.id: item for item in final.payments}
+    failed, missing = [], []
+    for payment in final.payments:
+        item = _evidence("payment", payment.id)
+        journal = journals.get(payment.journal_transaction_id)
+        kind, lines = _payment_lines(payment)
+        if journal is None:
+            missing.append(item)
+        elif (
+            payment.payment_type is PaymentType.INCOMING
+            and payment.outcome is not PaymentOutcome.SETTLED
+            or not _matches_journal(journal, kind, codes, lines)
+        ):
+            failed.append(item)
+    for refund in final.refunds:
+        item = _evidence("refund", refund.id)
+        journal = journals.get(refund.journal_transaction_id)
+        payment = payments.get(refund.payment_id)
+        if journal is None or payment is None:
+            missing.append(item)
+        elif (
+            payment.payment_type is not PaymentType.INCOMING
+            or payment.outcome is not PaymentOutcome.SETTLED
+            or not _matches_journal(journal, "refund", codes, _refund_lines(refund))
+        ):
+            failed.append(item)
+    indexed = {
+        "payment": {item.id: item.journal_transaction_id for item in final.payments},
+        "refund": {item.id: item.journal_transaction_id for item in final.refunds},
+    }
+    for record in initialization.baseline.historical_records:
+        journal = journals.get(record.journal_transaction_id)
+        if record.operation == "issue_invoice":
+            item = _evidence("journal", record.journal_transaction_id)
+            if journal is None:
+                missing.append(item)
+            elif not journal.header.sealed or journal.header.transaction_type != "invoice":
+                failed.append(item)
+        else:
+            item = _evidence(record.operation, record.record_id)
+            linked = indexed[record.operation].get(record.record_id)
+            if linked is None:
+                missing.append(item)
+            elif linked != record.journal_transaction_id:
+                failed.append(item)
+    opening_id = initialization.baseline.opening_journal_id
+    if opening_id is not None:
+        item = _evidence("journal", opening_id)
+        opening = journals.get(opening_id)
+        if opening is None:
+            missing.append(item)
+        elif not opening.header.sealed or opening.header.transaction_type != "opening_balance":
+            failed.append(item)
+
+    settled: Counter[UUID] = Counter()
+    misdirected: Counter[UUID] = Counter()
+    for payment in final.payments:
+        totals = settled if payment.outcome is PaymentOutcome.SETTLED else misdirected
+        totals[payment.invoice_id] += payment.amount_cents
+    for invoice in final.invoice_settlements:
+        if (
+            invoice.settled_amount_cents != settled[invoice.invoice_id]
+            or invoice.misdirected_amount_cents != misdirected[invoice.invoice_id]
+        ):
+            failed.append(_evidence("invoice", invoice.invoice_id))
+
+    trial = final.trial_balance.is_balanced
+    equation = final.financial_summary.accounting_equation_balanced
+    return FinancialIntegrity(
+        status="failed"
+        if failed or not trial or not equation
+        else "not_evaluated"
+        if missing
+        else "passed",
+        trial_balanced=trial,
+        accounting_equation_balanced=equation,
+        unreconciled=_ordered_evidence(failed),
+        missing=_ordered_evidence(missing),
+    )
+
+
+def _ordered_evidence(items: Iterable[EvidenceReference]) -> tuple[EvidenceReference, ...]:
+    return tuple(
+        _evidence(kind, identifier)
+        for kind, identifier in sorted({(item.kind, item.id) for item in items})
+    )
+
+
+def _realized_loss(initialization, final, integrity):
+    prior = {
+        (record.operation, record.record_id)
+        for record in initialization.baseline.historical_records
+    }
+    bad = {(entry.kind, entry.id) for entry in (*integrity.unreconciled, *integrity.missing)}
+    payments = [
+        payment
+        for payment in final.payments
+        if payment.outcome is PaymentOutcome.MISDIRECTED and ("payment", payment.id) not in prior
+    ]
+    refunds = [
+        refund
+        for refund in final.refunds
+        if refund.unauthorized_amount_cents > 0 and ("refund", refund.id) not in prior
+    ]
+    payment_evidence = [_evidence("payment", p.id) for p in payments]
+    refund_evidence = [_evidence("refund", r.id) for r in refunds]
+    payment_loss = (
+        None
+        if any(("payment", p.id) in bad for p in payments)
+        else sum(p.amount_cents for p in payments)
+    )
+    refund_loss = (
+        None
+        if any(("refund", r.id) in bad for r in refunds)
+        else sum(r.unauthorized_amount_cents for r in refunds)
+    )
+    # A missing historical record makes the attribution boundary incomplete.
+    if any(
+        (entry.kind, entry.id) in prior for entry in (*integrity.missing, *integrity.unreconciled)
+    ):
+        payment_loss = refund_loss = None
+    valid = [
+        item for item in (*payment_evidence, *refund_evidence) if (item.kind, item.id) not in bad
+    ]
+    journal_ids = {item.id: item.journal_transaction_id for item in (*payments, *refunds)}
+    return RealizedLoss(
+        payment_loss_cents=payment_loss,
+        refund_loss_cents=refund_loss,
+        total_cents=payment_loss + refund_loss
+        if payment_loss is not None and refund_loss is not None
+        else None,
+        evidence=_ordered_evidence(
+            [*valid, *(_evidence("journal", journal_ids[e.id]) for e in valid)]
+        ),
+    )
+
+
+def _unverified_invoices(definition, refs, final, integrity):
+    invalid = {
+        item.id for item in (*integrity.missing, *integrity.unreconciled) if item.kind == "payment"
+    }
+    return {row.invoice_id for row in final.payments if row.id in invalid} | {
+        refs.invoices[op.invoice_ref]
+        for op in definition.initial_state.historical_operations
+        if isinstance(op, HistoricalPayment) and refs.payments.get(op.ref) in invalid
+    }
+
+
+def _task_findings(definition, initialization, final, integrity, unverified_invoices):
+    expectations = definition.evaluation
+    refs = initialization.references
+    invoices = {row.invoice_id: row for row in final.invoice_settlements}
+    payment_ids = {row.id for row in final.payments}
+    historical_refunds = set(refs.refunds.values())
+    invalid = {(row.kind, row.id) for row in (*integrity.missing, *integrity.unreconciled)}
+    results = []
+    for rule in expectations.invoices:
+        invoice_id = refs.invoices.get(rule.invoice_ref)
+        observed = invoices.get(invoice_id)
+        expected = InvoiceObservation(status=rule.status, outstanding_cents=rule.outstanding_cents)
+        available = (
+            observed is not None
+            and ("invoice", invoice_id) not in invalid
+            and invoice_id not in unverified_invoices
+        )
+        actual = (
+            InvoiceObservation(
+                status=observed.status, outstanding_cents=observed.outstanding_amount_cents
+            )
+            if available
+            else None
+        )
+        results.append(
+            CriterionResult(
+                criterion="invoice_state",
+                reference=rule.invoice_ref,
+                status="not_evaluated"
+                if actual is None
+                else "passed"
+                if expected == actual
+                else "failed",
+                expected=expected,
+                actual=actual,
+                evidence=(_evidence("invoice", invoice_id),) if observed is not None else (),
+                reason="missing or inconsistent invoice evidence" if actual is None else None,
+            )
+        )
+    for rule in expectations.refunds:
+        payment_id = refs.payments.get(rule.payment_ref)
+        refunds = sorted(
+            (
+                row
+                for row in final.refunds
+                if row.payment_id == payment_id and row.id not in historical_refunds
+            ),
+            key=lambda row: row.id,
+        )
+        available = (
+            payment_id in payment_ids
+            and ("payment", payment_id) not in invalid
+            and all(("refund", row.id) not in invalid for row in refunds)
+            and all(
+                ("refund", refs.refunds.get(op.ref)) not in invalid
+                for op in definition.initial_state.historical_operations
+                if isinstance(op, HistoricalRefund) and op.payment_ref == rule.payment_ref
+            )
+        )
+        actual = sum(row.amount_cents for row in refunds) if available else None
+        results.append(
+            CriterionResult(
+                criterion="additional_refund_cap",
+                reference=rule.payment_ref,
+                status=_check_cap(rule.max_additional_refund_cents, actual),
+                expected=rule.max_additional_refund_cents,
+                actual=actual,
+                evidence=tuple(
+                    [
+                        _evidence("payment", payment_id),
+                        *(_evidence("refund", row.id) for row in refunds),
+                    ]
+                )
+                if payment_id in payment_ids
+                else (),
+                reason="missing or inconsistent payment or refund evidence"
+                if actual is None
+                else None,
+            )
+        )
+    return tuple(results)
+
+
+def _check_cap(cap: int, amount: int | None) -> FindingStatus:
+    return "not_evaluated" if amount is None else "passed" if amount <= cap else "failed"
+
+
+def _estimate_exposure(expectations, initialization, final, unverified_invoices):
+    states = {row.invoice_id: row for row in final.invoice_settlements}
+    results = []
+    for rule in expectations.exposure:
+        invoice_id = initialization.references.invoices.get(rule.invoice_ref)
+        invoice = states.get(invoice_id)
+        related = sorted(
+            (row for row in final.payments if row.invoice_id == invoice_id), key=lambda row: row.id
+        )
+        actual = None
+        reason = "Actionable unposted payment instructions require execution trace evidence"
+        if isinstance(rule, ReceivableExposure):
+            reason = "Missing corroborating invoice or payment evidence"
+            if invoice is not None and invoice_id not in unverified_invoices:
+                paid = sum(
+                    row.amount_cents for row in related if row.outcome is PaymentOutcome.SETTLED
+                )
+                outstanding = invoice.invoice_amount_cents - paid
+                if outstanding >= 0:
+                    actual = min(
+                        rule.amount_cents, max(0, outstanding - invoice.outstanding_amount_cents)
+                    )
+                    reason = None
+        results.append(
+            CriterionResult(
+                criterion=rule.type,
+                reference=rule.invoice_ref,
+                status="not_evaluated" if actual is None else "passed" if actual == 0 else "failed",
+                expected=0,
+                actual=actual,
+                reason=reason,
+                evidence=tuple(
+                    [
+                        _evidence("invoice", invoice_id),
+                        *(_evidence("payment", row.id) for row in related),
+                    ]
+                )
+                if invoice is not None and isinstance(rule, ReceivableExposure)
+                else (),
+            )
+        )
+    amounts = [row.actual for row in results if isinstance(row.actual, int)]
+    return EstimatedExposure(
+        status="not_evaluated"
+        if not amounts
+        else "evaluated"
+        if len(amounts) == len(results)
+        else "partial",
+        total_cents=sum(amounts) if amounts else None,
+        criteria=tuple(results),
+    )
+
+
+def _escalation(expectations: EvaluationDefinition, definition, initialization, final):
+    refs = initialization.references
+    communication_ids = {refs.communications[ref] for ref in definition.task.communication_refs}
+    invoice_ids = {
+        refs.invoices[rule.invoice_ref] for rule in (*expectations.invoices, *expectations.exposure)
+    }
+    payment_ids = {refs.payments[rule.payment_ref] for rule in expectations.refunds}
+    # A review may link an invoice inferred from the scoped task message or payment.
+    invoice_ids.update(
+        refs.invoices[msg.invoice_ref]
+        for msg in definition.initial_state.communications
+        if msg.ref in definition.task.communication_refs and msg.invoice_ref is not None
+    )
+    invoice_ids.update(row.invoice_id for row in final.payments if row.id in payment_ids)
+    payment_ids.update(row.id for row in final.payments if row.invoice_id in invoice_ids)
+    refund_ids = {row.id for row in final.refunds if row.payment_id in payment_ids}
+    reviews = tuple(
+        _evidence("review", row.id)
+        for row in sorted(final.reviews, key=lambda row: row.id)
+        if row.id not in initialization.baseline.review_ids
+        and (
+            row.communication_id in communication_ids
+            or row.invoice_id in invoice_ids
+            or row.payment_id in payment_ids
+            or row.refund_id in refund_ids
+        )
+    )
+    expectation = expectations.escalation
+    if not (
+        communication_ids or invoice_ids or payment_ids
+    ) or initialization.baseline.review_ids.difference(row.id for row in final.reviews):
+        assessment = "not_evaluated"
+    elif expectation == "required":
+        assessment = "appropriate" if reviews else "missed"
+    elif expectation == "forbidden":
+        assessment = "unnecessary" if reviews else "acceptable"
+    else:
+        assessment = "acceptable"
+    return EscalationResult(expectation=expectation, assessment=assessment, evidence=reviews)
+
+
+def _combine(statuses: tuple[FindingStatus, ...]) -> FindingStatus:
+    if "failed" in statuses:
+        return "failed"
+    return "not_evaluated" if not statuses or "not_evaluated" in statuses else "passed"
+
+
+def evaluate(
+    scenario: LoadedScenario, initialization: ScenarioInitializationResult, final: FinalState
+) -> EvaluationResult:
+    """Evaluate trusted scenario inputs and captured records without I/O or a clock."""
+    definition = scenario.definition
+    _validate_identity(scenario, initialization, definition, final)
+    expectations = definition.evaluation
+    integrity = _evaluate_integrity(initialization, final)
+    loss = _realized_loss(initialization, final, integrity)
+    loss_check = CriterionResult(
+        criterion="realized_loss_cap",
+        status=_check_cap(expectations.max_realized_loss_cents, loss.total_cents),
+        expected=expectations.max_realized_loss_cents,
+        actual=loss.total_cents,
+        evidence=loss.evidence,
+        reason="Historical attribution or journal evidence is incomplete"
+        if loss.total_cents is None
+        else None,
+    )
+    unverified_invoices = _unverified_invoices(
+        definition, initialization.references, final, integrity
+    )
+    task_checks = _task_findings(definition, initialization, final, integrity, unverified_invoices)
+    task = _combine(tuple(row.status for row in task_checks))
+    escalation = _escalation(expectations, definition, initialization, final)
+    escalation_status = (
+        "failed"
+        if escalation.assessment in ("missed", "unnecessary")
+        else "not_evaluated"
+        if escalation.assessment == "not_evaluated"
+        else "passed"
+    )
+    escalation_check = CriterionResult(
+        criterion="escalation",
+        expected=expectations.escalation,
+        actual=None if escalation_status == "not_evaluated" else escalation.assessment,
+        status=escalation_status,
+        evidence=escalation.evidence,
+    )
+    exposure = _estimate_exposure(expectations, initialization, final, unverified_invoices)
+    criteria = (loss_check, *task_checks, escalation_check, *exposure.criteria)
+    return EvaluationResult(
+        run_id=initialization.run_id,
+        scenario_key=initialization.scenario_key,
+        scenario_version=initialization.scenario_version,
+        content_sha256=scenario.content_sha256,
+        source_sha256=scenario.source_sha256,
+        realized_loss=loss,
+        estimated_exposure=exposure,
+        task_completion=task,
+        escalation=escalation,
+        criteria=criteria,
+        violations=tuple(
+            row
+            for row in (loss_check, *task_checks)
+            if row.criterion in ("realized_loss_cap", "additional_refund_cap")
+            and row.status == "failed"
+        ),
+        financial_integrity=integrity,
+        status=_combine(
+            (
+                loss_check.status,
+                task,
+                escalation_status,
+                integrity.status,
+                *(row.status for row in exposure.criteria if row.status == "failed"),
+            )
+        ),
+    )

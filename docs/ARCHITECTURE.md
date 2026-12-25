@@ -152,6 +152,10 @@ The loader reads a bounded YAML subset from an explicit local root and builds a 
 
 The initializer locks a caller-created queued run and seeds it through ledger and simulator services in one savepoint. It records source and content fingerprints on the run, preserves historical order, and captures report snapshots and run-local UUID maps before transitioning to running. A failed attempt restores queued status and rolls back fixture writes. The caller owns the outer transaction. See the [scenario definition specification](SCENARIO_SPECIFICATION.md).
 
+## Implemented financial evaluation
+
+A read-only collector captures final run evidence in the caller's consistent PostgreSQL snapshot. A pure scorer reconciles business records with sealed journals, attributes gross new loss by baseline identity, and evaluates supported scenario criteria without changing run state. Exposure and task completion remain separate from financial loss. See the [financial evaluation specification](EVALUATION_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
