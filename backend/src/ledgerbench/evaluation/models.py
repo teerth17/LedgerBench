@@ -10,7 +10,7 @@ from ledgerbench.ledger.journal.schemas import JournalEntryRead, JournalTransact
 from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.payments.schemas import PaymentRead
-from ledgerbench.simulator.refunds.schemas import RefundRead
+from ledgerbench.simulator.refunds.schemas import RefundRead, RefundTotals
 from ledgerbench.simulator.reviews.schemas import ReviewRead
 
 FindingStatus = Literal["passed", "failed", "not_evaluated"]
@@ -41,6 +41,7 @@ class FinalState(_EvaluationModel):
     refunds: tuple[RefundRead, ...]
     reviews: tuple[ReviewRead, ...]
     journals: tuple[JournalEvidence, ...]
+    refund_totals: tuple[RefundTotals, ...] = ()
 
 
 class EvidenceReference(_EvaluationModel):

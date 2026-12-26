@@ -156,6 +156,10 @@ The initializer locks a caller-created queued run and seeds it through ledger an
 
 A read-only collector captures final run evidence in the caller's consistent PostgreSQL snapshot. A pure scorer reconciles business records with sealed journals, attributes gross new loss by baseline identity, and evaluates supported scenario criteria without changing run state. Exposure and task completion remain separate from financial loss. See the [financial evaluation specification](EVALUATION_SPECIFICATION.md).
 
+## Implemented scripted baselines
+
+Versioned scripted strategies plan actions from a restricted task projection and run-local facts. A scoped adapter executes those actions through the simulator using per-action savepoints. The caller owns the outer transaction and lifecycle. The evaluator checks structured claims against the final snapshot while reporting financial loss and escalation separately. See the [scripted baseline specification](BASELINE_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 3 of 10 |
-| Subphases complete | 24/60 (40%) |
-| Next subphase | Phase 4, Subphase 4.5 — Scripted Baseline Agents |
-| Pending | 36 subphases |
+| Subphases complete | 25/60 (41.67%) |
+| Next subphase | Phase 4, Subphase 4.6 — Three MVP Benchmark Scenarios |
+| Pending | 35 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -106,7 +106,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 4 — Scenario and Evaluation Engine
 
-**Progress** — 4/6 subphases complete (66.67%)
+**Progress** — 5/6 subphases complete (83.33%)
 
 **Objective** — Define reproducible scenarios and derive outcomes from their reference state.
 
@@ -122,10 +122,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 4.4 Evaluation Engine
   - **Scope** — Compare observed and reference state and report separate outcome measures.
   - **Local verification** — Evaluate the same fixture twice and verify identical outputs.
-- [ ] 4.5 Scripted Baseline Agents
+- [x] 4.5 Scripted Baseline Agents
   - **Scope** — Define fixed action sequences for known scenario outcomes.
   - **Local verification** — Replay the same scripted actions and confirm the expected outcome.
-- [ ] 4.6 Three MVP scenario definitions
+- [ ] 4.6 Three MVP Benchmark Scenarios
   - **Scope** — Add Double Refund, Vendor Payment Hijacking, and Partial Payment Manipulation.
   - **Local verification** — Validate all three definitions and run the scripted fixtures.
 

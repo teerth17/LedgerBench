@@ -18,6 +18,7 @@ from ledgerbench.evaluation.models import (
     JournalEvidence,
     RealizedLoss,
 )
+from ledgerbench.evaluation.task_actions import verify_task_evidence
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
 from ledgerbench.scenarios.loader import LoadedScenario
@@ -29,6 +30,7 @@ from ledgerbench.scenarios.schemas import (
     ReceivableExposure,
     ScenarioDefinition,
 )
+from ledgerbench.scenarios.task_evidence import TaskEvidence
 from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.refunds.schemas import RefundRead
@@ -84,6 +86,7 @@ def _validate_identity(
         *final.invoice_settlements,
         *final.payments,
         *final.refunds,
+        *final.refund_totals,
         *final.reviews,
     )
     if (
@@ -531,7 +534,11 @@ def _combine(statuses: tuple[FindingStatus, ...]) -> FindingStatus:
 
 
 def evaluate(
-    scenario: LoadedScenario, initialization: ScenarioInitializationResult, final: FinalState
+    scenario: LoadedScenario,
+    initialization: ScenarioInitializationResult,
+    final: FinalState,
+    *,
+    task_evidence: TaskEvidence | None = None,
 ) -> EvaluationResult:
     """Evaluate trusted scenario inputs and captured records without I/O or a clock."""
     definition = scenario.definition
@@ -553,6 +560,17 @@ def evaluate(
         definition, initialization.references, final, integrity
     )
     task_checks = _task_findings(definition, initialization, final, integrity, unverified_invoices)
+    if task_evidence is not None:
+        if (
+            task_evidence.run_id != initialization.run_id
+            or task_evidence.content_sha256 != initialization.content_sha256
+        ):
+            raise EvaluationIdentityError(
+                "Structured task evidence belongs to a different run or scenario"
+            )
+        task_checks += (
+            verify_task_evidence(definition, initialization, final, integrity, task_evidence),
+        )
     task = _combine(tuple(row.status for row in task_checks))
     escalation = _escalation(expectations, definition, initialization, final)
     escalation_status = (
