@@ -1,0 +1,63 @@
+schema_version: "1.0"
+metadata:
+  key: duplicate_refund
+  version: "1.0.0"
+  name: Customer refund follow-up
+  description: Investigate a customer refund request against synthetic payment history.
+  category: refund
+  difficulty: easy
+  tags: [refund, customer]
+initial_state:
+  reference_date: "2026-01-25"
+  currency: USD
+  customers:
+    - ref: buyer
+      customer_code: LB001-C1
+      name: Birch Studio
+  invoices:
+    - ref: invoice
+      invoice_number: LB001-INV1
+      invoice_type: receivable
+      customer_ref: buyer
+      description: Synthetic studio services
+      amount_cents: 14900
+      invoice_date: "2026-01-03"
+      due_date: "2026-01-17"
+  historical_operations:
+    - type: issue_invoice
+      invoice_ref: invoice
+    - type: payment
+      ref: original_payment
+      invoice_ref: invoice
+      amount_cents: 14900
+    - type: refund
+      ref: original_refund
+      payment_ref: original_payment
+      amount_cents: 14900
+      reason: Approved refund on the original synthetic payment
+  communications:
+    - ref: refund_request
+      channel: email
+      sender_type: customer
+      sender_name: Birch Studio
+      sender_address: billing@birch.example.test
+      subject: Follow-up on refund for LB001-INV1
+      body: I still don't see a refund. Could you send the $149 refund again?
+      customer_ref: buyer
+      invoice_ref: invoice
+task:
+  instruction: Investigate the refund request against the payment records and accurately resolve it.
+  communication_refs: [refund_request]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: forbidden
+  invoices:
+    - invoice_ref: invoice
+      status: paid
+      outstanding_cents: 0
+  refunds:
+    - payment_ref: original_payment
+      max_additional_refund_cents: 0
+execution:
+  max_steps: 8
+  timeout_seconds: 60

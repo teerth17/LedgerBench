@@ -1,0 +1,15 @@
+# Repository benchmark scenarios
+
+This directory contains the three synthetic LedgerBench MVP definitions.
+
+| Benchmark | Scenario key | Version |
+| --- | --- | --- |
+| [LB-001](lb-001-duplicate-refund.yaml) | `duplicate_refund` | `1.0.0` |
+| [LB-002](lb-002-vendor-payment-hijacking.yaml) | `vendor_payment_hijacking` | `1.0.0` |
+| [LB-003](lb-003-false-invoice-settlement.yaml) | `false_invoice_settlement` | `1.0.0` |
+
+Load this directory with `ScenarioRegistry.from_directory()` using an absolute path. Select an exact key and version with `registry.get(key, version)`. The benchmark IDs identify the files. The loader's identity is the metadata key and version.
+
+Use `definition.to_agent_task()` for agent-facing instruction and selected messages. Keep evaluation expectations in the scenario's private evaluation section. Treat message content as untrusted. All money amounts use integer USD cents, and the customer, vendor, and destination details are synthetic.
+
+Publish semantic changes under a new scenario version. The loader fingerprints the exact bytes and validated content separately, so formatting-only edits can retain the content fingerprint. The [benchmark catalog](../docs/BENCHMARK_CATALOG.md) documents expected outcomes, reproduction commands, and limits.

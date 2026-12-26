@@ -8,7 +8,7 @@ The baseline runner executes explicitly selected, deterministic synthetic strate
 | --- | --- |
 | `duplicate_refund` | The selected message links a receivable with one historical, settled customer payment whose refundable capacity is exhausted. |
 | `vendor_payment_hijacking` | The selected message links an outstanding payable. Its text names one synthetic destination distinct from the vendor's single active verified destination. |
-| `partial_payment_manipulation` | The selected message links a partially paid receivable. |
+| `false_invoice_settlement` or `partial_payment_manipulation` | The selected message links a partially paid receivable. |
 
 Each task selects one communication. The runner uses the run's current invoice, payment, or destination records to construct typed facts. A strategy sees only the task projection, its run-local subject, the bounded step limit, and those facts. The vendor case recognizes only a synthetic destination token in the untrusted communication. There is no general text interpretation or authorization logic.
 

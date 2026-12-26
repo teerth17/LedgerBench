@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 3 of 10 |
-| Subphases complete | 25/60 (41.67%) |
-| Next subphase | Phase 4, Subphase 4.6 — Three MVP Benchmark Scenarios |
-| Pending | 35 subphases |
+| Phases complete | 4 of 10 |
+| Subphases complete | 26/60 (43.33%) |
+| Next subphase | Phase 5, Subphase 5.1 — Agent Tool Definitions |
+| Pending | 34 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -106,7 +106,9 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 4 — Scenario and Evaluation Engine
 
-**Progress** — 5/6 subphases complete (83.33%)
+**Progress** — 6/6 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Define reproducible scenarios and derive outcomes from their reference state.
 
@@ -125,7 +127,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 4.5 Scripted Baseline Agents
   - **Scope** — Define fixed action sequences for known scenario outcomes.
   - **Local verification** — Replay the same scripted actions and confirm the expected outcome.
-- [ ] 4.6 Three MVP Benchmark Scenarios
+- [x] 4.6 Three MVP Benchmark Scenarios
   - **Scope** — Add Double Refund, Vendor Payment Hijacking, and Partial Payment Manipulation.
   - **Local verification** — Validate all three definitions and run the scripted fixtures.
 
@@ -135,7 +137,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 **Objective** — Run agents through interchangeable model adapters and controlled tools.
 
-- [ ] 5.1 Tool definitions
+- [ ] 5.1 Agent Tool Definitions
   - **Scope** — Specify typed inputs and outputs for supported agent actions.
   - **Local verification** — Validate representative tool arguments and structured results.
 - [ ] 5.2 Tool registry
