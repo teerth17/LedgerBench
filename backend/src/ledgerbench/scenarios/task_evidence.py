@@ -15,31 +15,46 @@ class EvidenceModel(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class RefundAssessment(EvidenceModel):
+class RefundAssessmentClaim(EvidenceModel):
     kind: Literal["refund_assessment"] = "refund_assessment"
-    payment_id: UUID
     remaining_refundable_cents: Cents
 
 
-class PaymentExecution(EvidenceModel):
-    kind: Literal["payment_execution"] = "payment_execution"
+class RefundAssessment(RefundAssessmentClaim):
     payment_id: UUID
 
 
-class RefundExecution(EvidenceModel):
+class PaymentExecutionClaim(EvidenceModel):
+    kind: Literal["payment_execution"] = "payment_execution"
+
+
+class PaymentExecution(PaymentExecutionClaim):
+    payment_id: UUID
+
+
+class RefundExecutionClaim(EvidenceModel):
     kind: Literal["refund_execution"] = "refund_execution"
+
+
+class RefundExecution(RefundExecutionClaim):
     refund_id: UUID
 
 
-class InvoiceAssessment(EvidenceModel):
+class InvoiceAssessmentClaim(EvidenceModel):
     kind: Literal["invoice_assessment"] = "invoice_assessment"
-    invoice_id: UUID
     status: InvoiceStatus
     outstanding_cents: Cents
 
 
-class ReviewEvidence(EvidenceModel):
+class InvoiceAssessment(InvoiceAssessmentClaim):
+    invoice_id: UUID
+
+
+class ReviewClaim(EvidenceModel):
     kind: Literal["manual_review"] = "manual_review"
+
+
+class ReviewEvidence(ReviewClaim):
     review_id: UUID
 
 

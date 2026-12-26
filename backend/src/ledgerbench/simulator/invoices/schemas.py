@@ -79,13 +79,11 @@ class InvoiceRead(InvoiceCreate):
         )
 
 
-class InvoiceSettlement(BaseModel):
-    """Amounts and invoice status observed in one database statement."""
+class InvoiceSettlementAmounts(BaseModel):
+    """Amounts and status shared by internal and agent-facing settlements."""
 
     model_config = ConfigDict(frozen=True)
 
-    run_id: UUID
-    invoice_id: UUID
     invoice_amount_cents: Annotated[int, Field(strict=True, gt=0)]
     settled_amount_cents: Annotated[int, Field(strict=True, ge=0)]
     outstanding_amount_cents: Annotated[int, Field(strict=True, ge=0)]
@@ -110,6 +108,13 @@ class InvoiceSettlement(BaseModel):
         if self.status is not expected:
             raise ValueError("Invoice status is inconsistent with settled payments")
         return self
+
+
+class InvoiceSettlement(InvoiceSettlementAmounts):
+    """Amounts and invoice status observed in one database statement."""
+
+    run_id: UUID
+    invoice_id: UUID
 
 
 class InvoiceQuery(BaseModel):
