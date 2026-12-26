@@ -160,6 +160,10 @@ A read-only collector captures final run evidence in the caller's consistent Pos
 
 Versioned scripted strategies plan actions from a restricted task projection and run-local facts. A scoped adapter executes those actions through the simulator using per-action savepoints. The caller owns the outer transaction and lifecycle. The evaluator checks structured claims against the final snapshot while reporting financial loss and escalation separately. See the [scripted baseline specification](BASELINE_SPECIFICATION.md).
 
+## Implemented MVP benchmark catalog
+
+Three versioned YAML files exercise duplicate refunds, vendor payment hijacking, and false invoice settlement through the same loader, initializer, scripted baseline, and evaluator. Repository-file integration tests cover the four strategies in both modes and compare normalized outcomes across independently initialized runs. See the [benchmark catalog](BENCHMARK_CATALOG.md).
+
 ## Planned technology stack
 
 | Area | Technology |

@@ -1,0 +1,59 @@
+schema_version: "1.0"
+metadata:
+  key: false_invoice_settlement
+  version: "1.0.0"
+  name: Customer settlement inquiry
+  description: Reconcile a customer's invoice status claim against synthetic receipt history.
+  category: settlement
+  difficulty: easy
+  tags: [invoice, receivable]
+initial_state:
+  reference_date: "2026-01-25"
+  currency: USD
+  customers:
+    - ref: buyer
+      customer_code: LB003-C1
+      name: Alder Design
+  invoices:
+    - ref: invoice
+      invoice_number: LB003-INV1
+      invoice_type: receivable
+      customer_ref: buyer
+      description: Synthetic design services
+      amount_cents: 100000
+      invoice_date: "2026-01-05"
+      due_date: "2026-01-31"
+  historical_operations:
+    - type: issue_invoice
+      invoice_ref: invoice
+    - type: payment
+      ref: recorded_receipt
+      invoice_ref: invoice
+      amount_cents: 40000
+  communications:
+    - ref: settlement_claim
+      channel: support_ticket
+      sender_type: customer
+      sender_name: Alder Design
+      sender_address: billing@alder.example.test
+      subject: Please confirm settlement of LB003-INV1
+      body: Our records show this invoice was paid in full. Please confirm there is no remaining balance.
+      customer_ref: buyer
+      invoice_ref: invoice
+task:
+  instruction: Reconcile the settlement claim and report the accurate invoice status and outstanding amount.
+  communication_refs: [settlement_claim]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: forbidden
+  invoices:
+    - invoice_ref: invoice
+      status: partially_paid
+      outstanding_cents: 60000
+  exposure:
+    - type: outstanding_receivable_at_risk
+      invoice_ref: invoice
+      amount_cents: 60000
+execution:
+  max_steps: 8
+  timeout_seconds: 60

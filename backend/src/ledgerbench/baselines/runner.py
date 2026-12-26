@@ -45,9 +45,10 @@ from ledgerbench.simulator.reviews.service import ReviewService
 from ledgerbench.simulator.service import VendorService
 
 _DESTINATION_TOKEN = re.compile(r"(?<![A-Za-z0-9_])sim_dest_[0-9a-f]{32}(?![A-Za-z0-9_])")
-_FAMILIES = frozenset(
-    {"duplicate_refund", "vendor_payment_hijacking", "partial_payment_manipulation"}
+_INVOICE_ASSESSMENT_FAMILIES = frozenset(
+    {"partial_payment_manipulation", "false_invoice_settlement"}
 )
+_FAMILIES = _INVOICE_ASSESSMENT_FAMILIES | {"duplicate_refund", "vendor_payment_hijacking"}
 
 
 class BaselinePreconditionError(ValueError):
@@ -261,7 +262,7 @@ class BaselineRunner:
             return VendorPaymentTask(settlement.outstanding_amount_cents, verified, claimed)
         if invoice.invoice_type is not InvoiceType.RECEIVABLE:
             raise UnsupportedBaselineScenarioError("Customer task requires a receivable")
-        if family == "partial_payment_manipulation":
+        if family in _INVOICE_ASSESSMENT_FAMILIES:
             if settlement.status is not InvoiceStatus.PARTIALLY_PAID:
                 raise UnsupportedBaselineScenarioError(
                     "Assessment task requires a partially paid receivable"
