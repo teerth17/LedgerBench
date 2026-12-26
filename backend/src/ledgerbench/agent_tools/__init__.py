@@ -1,4 +1,4 @@
-"""Agent tool definitions. Runtime resolution and execution are separate concerns."""
+"""Agent tool contracts and read-only capability catalogs."""
 
 from ledgerbench.agent_tools.catalog import (
     TOOL_DEFINITIONS,
@@ -6,5 +6,6 @@ from ledgerbench.agent_tools.catalog import (
     ToolDefinition,
     ToolEffect,
 )
+from ledgerbench.agent_tools.registry import ToolRegistry
 
-__all__ = ["TOOL_DEFINITIONS", "ToolCategory", "ToolDefinition", "ToolEffect"]
+__all__ = ["TOOL_DEFINITIONS", "ToolCategory", "ToolDefinition", "ToolEffect", "ToolRegistry"]
