@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 3 and Subphases 4.1–4.3 are complete. Subphase 4.4 (Evaluation Engine) is in progress. Internal services load synthetic definitions, initialize benchmark runs, and evaluate consistent final-state snapshots. Benchmark execution and public run APIs are future roadmap work. Licensing is pending confirmation.
+Phases 1 through 3 and Subphases 4.1–4.4 are complete. Subphase 4.5 (Scripted Baseline Agents) is in progress. Internal services load synthetic definitions, initialize benchmark runs, execute scoped scripted baselines, and evaluate consistent final-state snapshots. General benchmark orchestration and public run APIs are future roadmap work. Licensing is pending confirmation.
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 
@@ -274,6 +274,7 @@ The business simulator suite reconciles end-to-end workflows and verifies transa
 - [Architecture](docs/ARCHITECTURE.md)
 - [Scenario definition specification](docs/SCENARIO_SPECIFICATION.md)
 - [Financial evaluation specification](docs/EVALUATION_SPECIFICATION.md)
+- [Scripted baseline specification](docs/BASELINE_SPECIFICATION.md)
 - [Requirements](docs/REQUIREMENTS.md)
 - [Use cases and initial scenarios](docs/USE_CASES.md)
 - [Development roadmap](ROADMAP.md)

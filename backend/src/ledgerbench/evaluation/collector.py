@@ -18,6 +18,7 @@ from ledgerbench.simulator.payments.models import Payment
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.refunds.models import Refund
 from ledgerbench.simulator.refunds.schemas import RefundRead
+from ledgerbench.simulator.refunds.service import RefundService
 from ledgerbench.simulator.reviews.models import ManualReview
 from ledgerbench.simulator.reviews.schemas import ReviewRead
 
@@ -90,6 +91,8 @@ def _read_final_state(
         )
     )
     ledger = LedgerBalanceService(session)
+    historic = set(initialization.references.payments.values())
+    refund_service = RefundService(session)
     return FinalState(
         run=BenchmarkRunRead.model_validate(run),
         balances=ledger.get_run_balances(run_id),
@@ -100,4 +103,7 @@ def _read_final_state(
         refunds=refunds,
         reviews=reviews,
         journals=journals,
+        refund_totals=tuple(
+            refund_service.totals(run_id, row.id) for row in payments if row.id in historic
+        ),
     )
