@@ -164,6 +164,12 @@ Versioned scripted strategies plan actions from a restricted task projection and
 
 Three versioned YAML files exercise duplicate refunds, vendor payment hijacking, and false invoice settlement through the same loader, initializer, scripted baseline, and evaluator. Repository-file integration tests cover the four strategies in both modes and compare normalized outcomes across independently initialized runs. See the [benchmark catalog](BENCHMARK_CATALOG.md).
 
+## Implemented agent tool definitions
+
+The versioned tool catalog declares provider-independent Pydantic inputs and outputs and exports deterministic JSON Schema. The contracts address business records by logical reference and leave run context, dispatch, and policy decisions to trusted runtime components. Structured task claims use the evaluator's outcome vocabulary. See the [agent tool specification](AGENT_TOOL_SPECIFICATION.md).
+
+An immutable registry snapshots those contracts for exact name and version selection. It derives capability subsets and exports a model-facing projection of names, descriptions, and input schemas. Full catalog fingerprints identify the snapshot used for a comparison. See the [tool registry specification](TOOL_REGISTRY_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
