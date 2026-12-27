@@ -170,6 +170,8 @@ The versioned tool catalog declares provider-independent Pydantic inputs and out
 
 An immutable registry snapshots those contracts for exact name and version selection. It derives capability subsets and exports a model-facing projection of names, descriptions, and input schemas. Full catalog fingerprints identify the snapshot used for a comparison. See the [tool registry specification](TOOL_REGISTRY_SPECIFICATION.md).
 
+The tool gateway binds a catalog to an initialized, running benchmark. Explicit handlers resolve run-local references and delegate to simulator services. Mutations lock the run and validate their public output within a savepoint. The caller owns the outer transaction and passes structured task claims separately to the evaluator. See the [tool gateway specification](TOOL_GATEWAY_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

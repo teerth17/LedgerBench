@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 4 and Subphase 5.1 are complete. Subphase 5.2 (Tool Registry) is in progress. The repository includes three synthetic benchmarks and an immutable catalog of provider-independent tool contracts. The catalog supports exact version lookup, capability subsets, and schema fingerprints. Tool execution and general benchmark orchestration are future roadmap work. Licensing is pending confirmation.
+Phases 1 through 4 and Subphases 5.1 and 5.2 are complete. Subphase 5.3 (Tool Execution Gateway) is in progress. The repository includes three synthetic benchmarks, an immutable tool catalog with versioned schemas, and a run-scoped execution gateway for the catalog. Licensing is pending confirmation. See the [tool gateway specification](docs/TOOL_GATEWAY_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 

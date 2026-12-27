@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 4 of 10 |
-| Subphases complete | 28/60 (46.67%) |
-| Next subphase | Phase 5, Subphase 5.3 — Tool Execution Gateway |
-| Pending | 32 subphases |
+| Subphases complete | 29/60 (48.33%) |
+| Next subphase | Phase 5, Subphase 5.4 — Model Adapter Interface |
+| Pending | 31 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -135,7 +135,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 5 — Agent Execution Engine
 
-**Progress** — 2/7 subphases complete (28.57%)
+**Progress** — 3/7 subphases complete (42.86%)
 
 **Objective** — Run agents through interchangeable model adapters and controlled tools.
 
@@ -145,7 +145,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 5.2 Tool Registry
   - **Scope** — Register tools and expose the available tool definitions.
   - **Local verification** — Verify registered lookup and unknown-tool handling.
-- [ ] 5.3 Tool Execution Gateway
+- [x] 5.3 Tool Execution Gateway
   - **Scope** — Enforce run scope and dispatch validated requests.
   - **Local verification** — Test malformed inputs, cross-run access, and successful dispatch.
 - [ ] 5.4 Model adapter interface
