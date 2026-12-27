@@ -172,6 +172,8 @@ An immutable registry snapshots those contracts for exact name and version selec
 
 The tool gateway binds a catalog to an initialized, running benchmark. Explicit handlers resolve run-local references and delegate to simulator services. Mutations lock the run and validate their public output within a savepoint. The caller owns the outer transaction and passes structured task claims separately to the evaluator. See the [tool gateway specification](TOOL_GATEWAY_SPECIFICATION.md).
 
+The async model adapter port accepts typed messages and the registry's model-facing tool schemas. It returns model text and tool requests for the caller to handle. Structured calls convert to the existing gateway envelope, and malformed argument text remains a separate response type. The offline fake supplies scripted responses without running tools. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
