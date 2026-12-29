@@ -17,6 +17,8 @@ Create a user message with `UserMessage.from_task(definition.to_agent_task())`. 
 
 Call IDs are unique within a response and across the supplied history. Every call in a historical assistant batch must have one result before the next message or inference turn. Results can arrive in any order within the batch. The adapter checks that newly generated IDs do not collide with the supplied history.
 
+Use `response.to_assistant_message()` for a generated turn with text or calls. It retains the response ID so an adapter can recover continuation state from the original turn. Synthetic assistant messages can omit it. See the [OpenRouter provider specification](OPENROUTER_PROVIDER_SPECIFICATION.md).
+
 ## Generation and capabilities
 
 | Setting | Contract |
