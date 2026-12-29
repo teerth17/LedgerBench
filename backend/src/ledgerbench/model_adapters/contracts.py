@@ -137,6 +137,7 @@ class AssistantMessage(_Contract):
     role: Literal["assistant"] = "assistant"
     content: Text | None = None
     tool_calls: ToolCalls = ()
+    response_id: Identifier | None = None
 
     @model_validator(mode="after")
     def validate_content(self) -> Self:
@@ -238,6 +239,12 @@ class ModelResponse(_Contract):
     tool_calls: ToolCalls = ()
     finish_reason: FinishReason
     usage: ModelUsage | None = None
+
+    def to_assistant_message(self) -> AssistantMessage:
+        """Build a history entry that can retain provider continuation state."""
+        return AssistantMessage(
+            content=self.text, tool_calls=self.tool_calls, response_id=self.response_id
+        )
 
     @model_validator(mode="after")
     def validate_calls(self) -> Self:
