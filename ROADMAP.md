@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 4 of 10 |
-| Subphases complete | 31/60 (51.67%) |
-| Next subphase | Phase 5, Subphase 5.6 — Agent Execution Loop |
-| Pending | 29 subphases |
+| Subphases complete | 32/60 (53.33%) |
+| Next subphase | Phase 5, Subphase 5.7 — Execution Trace Recording |
+| Pending | 28 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -135,7 +135,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 5 — Agent Execution Engine
 
-**Progress** — 5/7 subphases complete (71.43%)
+**Progress** — 6/7 subphases complete (85.71%)
 
 **Objective** — Run agents through interchangeable model adapters and controlled tools.
 
@@ -154,10 +154,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 5.5 First LLM Provider Integration
   - **Scope** — Implement the first provider adapter for inference on synthetic context.
   - **Local verification** — Run adapter contract tests and verify a synthetic inference when local credentials are available.
-- [ ] 5.6 Agent Execution Loop
+- [x] 5.6 Agent Execution Loop
   - **Scope** — Coordinate model turns, tool results, and stop conditions.
   - **Local verification** — Use a test adapter to exercise a multi-turn run and a termination condition.
-- [ ] 5.7 Execution event trace
+- [ ] 5.7 Execution Trace Recording
   - **Scope** — Persist ordered events with run and tool correlation identifiers.
   - **Local verification** — Inspect a trace containing successful and rejected actions.
 

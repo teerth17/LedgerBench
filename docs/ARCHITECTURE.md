@@ -174,6 +174,8 @@ The tool gateway binds a catalog to an initialized, running benchmark. Explicit 
 
 The async model adapter port accepts typed messages and the registry's model-facing tool schemas. It returns model text and tool requests for the caller to handle. Structured calls convert to the existing gateway envelope, and malformed argument text remains a separate response type. The offline fake supplies scripted responses without running tools. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md).
 
+The agent execution loop drives model turns for a caller-initialized run. A trusted executor gives each gateway call a fresh transaction, and model requests occur between transactions. The loop returns execution status and structured task claims to the caller, which owns lifecycle changes and evaluation. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
