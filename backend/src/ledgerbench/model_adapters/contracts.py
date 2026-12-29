@@ -30,6 +30,7 @@ Identifier = Annotated[
     str, StringConstraints(strict=True, strip_whitespace=True, min_length=1, max_length=200)
 ]
 TokenCount = Annotated[int, Field(strict=True, ge=0)]
+MAX_MODEL_MESSAGES = 512
 
 
 def _require_finite_json(value: dict[str, JsonValue]) -> dict[str, JsonValue]:
@@ -185,7 +186,9 @@ class ModelTool(_Contract):
 
 
 class ModelRequest(_Contract):
-    messages: Annotated[tuple[ModelMessage, ...], Field(min_length=1, max_length=512)]
+    messages: Annotated[
+        tuple[ModelMessage, ...], Field(min_length=1, max_length=MAX_MODEL_MESSAGES)
+    ]
     tools: Annotated[tuple[ModelTool, ...], Field(max_length=128)] = ()
     config: GenerationConfig = Field(default_factory=GenerationConfig)
 
