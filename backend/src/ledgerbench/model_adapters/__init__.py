@@ -26,6 +26,8 @@ from ledgerbench.model_adapters.contracts import (
     UserMessage,
 )
 from ledgerbench.model_adapters.fake import FakeAdapterExhaustedError, FakeModelAdapter
+from ledgerbench.model_adapters.openrouter import OpenRouterModelAdapter
+from ledgerbench.model_adapters.openrouter_settings import OpenRouterSettings
 
 __all__ = [
     "AssistantMessage",
@@ -45,6 +47,8 @@ __all__ = [
     "ModelTool",
     "ModelToolCall",
     "ModelUsage",
+    "OpenRouterModelAdapter",
+    "OpenRouterSettings",
     "StructuredToolCall",
     "SystemMessage",
     "ToolMessage",

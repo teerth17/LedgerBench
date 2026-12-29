@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 4 and Subphases 5.1 through 5.3 are complete. Subphase 5.4 (Model Adapter Interface) is in progress. The repository includes three synthetic benchmarks, an immutable tool catalog and run-scoped gateway, and an async model adapter interface with an offline fake. Licensing is pending confirmation. See the [model adapter specification](docs/MODEL_ADAPTER_SPECIFICATION.md).
+Phases 1 through 4 and Subphases 5.1 through 5.4 are complete. Subphase 5.5 (First LLM Provider Integration) is in progress. The async model interface has an offline fake and an OpenRouter adapter. Live verification requires an OpenRouter key, a concrete free model, and explicit opt-in. Licensing is pending confirmation. See the [OpenRouter provider specification](docs/OPENROUTER_PROVIDER_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 
