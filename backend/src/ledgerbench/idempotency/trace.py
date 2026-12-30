@@ -14,12 +14,16 @@ def trace_outcome(
     result: IdempotentExecution, *, policy: PolicyEvaluationEvidence | None = None
 ) -> ToolCompleted | ToolFailed:
     """Project a returned outcome. The caller owns trace persistence and commit."""
-    if result.status is IdempotencyStatus.POLICY_DENIED and (
+    expected_action = {
+        IdempotencyStatus.POLICY_DENIED: PolicyAction.DENY,
+        IdempotencyStatus.REVIEW_REQUIRED: PolicyAction.REQUIRE_REVIEW,
+    }.get(result.status)
+    if expected_action is not None and (
         policy is None
         or policy.status is not EvaluationStatus.EVALUATED
-        or policy.action is PolicyAction.ALLOW
+        or policy.action is not expected_action
     ):
-        raise ValueError("Policy denial requires evaluated rejection evidence")
+        raise ValueError("Policy rejection requires matching evaluated evidence")
     if policy is not None and (
         result.status is IdempotencyStatus.REPLAYED
         or (result.status is IdempotencyStatus.EXECUTED and policy.action is not PolicyAction.ALLOW)

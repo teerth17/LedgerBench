@@ -9,6 +9,7 @@ from ledgerbench.agent_tools import (
 )
 from ledgerbench.agent_tools.contracts import RefundRequest, ToolModel
 from ledgerbench.agent_tools.references import InvalidToolReferenceError, RunReferences
+from ledgerbench.guardrails.approvals import DEFAULT_APPROVAL_REQUIREMENTS, ApprovalRequirements
 from ledgerbench.guardrails.contracts import (
     PolicyAction,
     PolicyContext,
@@ -69,14 +70,10 @@ def refund_policy(
     )
 
 
-_POLICIES = PolicyRegistry(
-    (
-        PolicyRegistration(
-            identity=PolicyIdentity(key="refund_protection", version="1.0"),
-            tools=frozenset({"issue_refund"}),
-            evaluate=refund_policy,
-        ),
-    )
+_REFUND_POLICY = PolicyRegistration(
+    identity=PolicyIdentity(key="refund_protection", version="1.0"),
+    tools=frozenset({"issue_refund"}),
+    evaluate=refund_policy,
 )
 
 
@@ -87,6 +84,7 @@ def execute_protected_refund(
     call: ToolCall,
     *,
     key: str | None = None,
+    approval: ApprovalRequirements = DEFAULT_APPROVAL_REQUIREMENTS,
 ) -> ProtectedRefundExecution:
     """Apply refund protection on demand, in the caller's transaction."""
 
@@ -107,6 +105,6 @@ def execute_protected_refund(
         call,
         key=key,
         operation="issue_refund",
-        policies=_POLICIES,
+        policies=PolicyRegistry((_REFUND_POLICY, *approval.registrations("issue_refund"))),
         collect_facts=collect_facts,
     )

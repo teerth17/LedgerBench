@@ -73,8 +73,10 @@ def execute_protected_tool(
         )
         if evidence.status is EvaluationStatus.FAILED:
             return ToolErrorCode.EXECUTION_ERROR
-        if evidence.action is not PolicyAction.ALLOW:
+        if evidence.action is PolicyAction.DENY:
             return ToolErrorCode.POLICY_DENIED
+        if evidence.action is PolicyAction.REQUIRE_REVIEW:
+            return ToolErrorCode.REVIEW_REQUIRED
         return None
 
     result = gateway._execute_idempotent(call, key=key, before_dispatch=check)

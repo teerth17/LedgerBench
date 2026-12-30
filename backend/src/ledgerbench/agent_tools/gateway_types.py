@@ -79,6 +79,7 @@ class ToolExecutionContext:
 
 
 class ToolErrorCode(StrEnum):
+    REVIEW_REQUIRED = "review_required"
     POLICY_DENIED = "policy_denied"
     UNKNOWN_TOOL = "unknown_tool"
     VERSION_MISMATCH = "version_mismatch"

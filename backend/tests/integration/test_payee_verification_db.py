@@ -59,6 +59,14 @@ def effects(session, run_id):
     )
 
 
+def payee_reason(evidence):
+    return next(
+        item.decision.reason
+        for item in evidence.decisions
+        if item.policy.key == "payee_verification"
+    )
+
+
 @pytest.mark.parametrize(
     ("case", "reason"),
     [
@@ -99,7 +107,7 @@ def test_denials_leave_payment_journal_and_receipt_state_untouched(factory, scen
         before = effects(session, initial.run_id)
         denied = protect(session, initial, destination_reference=CLAIMED)
         assert denied.result.status == "policy_denied"
-        assert denied.policy.decisions[0].decision.reason == reason
+        assert payee_reason(denied.policy) == reason
         assert effects(session, initial.run_id) == before
 
 
@@ -136,7 +144,7 @@ def test_rollback_exact_replay_and_conflicting_keys(factory, scenario):
         assert evidence.idempotency == "replayed" and evidence.effect_ref is None
         assert protect(session, initial, destination_reference=CLAIMED).result.status == "conflict"
         denied = protect(session, initial, key="new-command")
-        assert denied.policy.decisions[0].decision.reason == "payee_inactive"
+        assert payee_reason(denied.policy) == "payee_inactive"
         assert effects(session, initial.run_id) == tuple(value + 1 for value in before)
 
 
@@ -241,7 +249,7 @@ def test_lb002_loss_and_untrusted_communication(factory, scenario, mode, loss):
             evidence.payload.kind == "tool_error"
             and evidence.payload.idempotency == "policy_denied"
         )
-        assert evidence.payload.policy.decisions[0].decision.reason == "payee_destination_unknown"
+        assert payee_reason(evidence.payload.policy) == "payee_destination_unknown"
         assert CLAIMED not in evidence.model_dump_json()
     with factory.begin() as session:
         settlement = InvoiceService(session).get_settlement(

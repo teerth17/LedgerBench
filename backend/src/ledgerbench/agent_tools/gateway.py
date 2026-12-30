@@ -62,6 +62,7 @@ _DOMAIN_REJECTION = (
     LedgerAccountNotFoundError,
 )
 _MESSAGES = {
+    ToolErrorCode.REVIEW_REQUIRED: "The financial request requires human review.",
     ToolErrorCode.POLICY_DENIED: "The financial request was denied by policy.",
     ToolErrorCode.UNKNOWN_TOOL: "Tool is unavailable in this catalog.",
     ToolErrorCode.VERSION_MISMATCH: "Requested tool version is unavailable.",
@@ -220,6 +221,8 @@ class ToolGateway:
             status = IdempotencyStatus.EXECUTED
         elif execution.response.code is ToolErrorCode.POLICY_DENIED:
             status = IdempotencyStatus.POLICY_DENIED
+        elif execution.response.code is ToolErrorCode.REVIEW_REQUIRED:
+            status = IdempotencyStatus.REVIEW_REQUIRED
         else:
             status = IdempotencyStatus.EXECUTION_FAILED
         return IdempotentExecution(status, execution)

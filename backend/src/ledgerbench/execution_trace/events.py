@@ -162,6 +162,7 @@ class ToolFailed(_Payload):
             "unsupported_operation",
             "execution_failed",
             "policy_denied",
+            "review_required",
         ]
         | None
     ) = None
