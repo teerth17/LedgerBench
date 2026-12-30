@@ -176,6 +176,8 @@ The async model adapter port accepts typed messages and the registry's model-fac
 
 The agent execution loop drives model turns for a caller-initialized run. A trusted executor gives each gateway call a fresh transaction, and model requests occur between transactions. The loop returns execution status and structured task claims to the caller, which owns lifecycle changes and evaluation. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md).
 
+An optional execution trace recorder tracks model and tool activity by run and execution attempt. PostgreSQL records successful tool effects and their trace evidence in the same transaction. A separate trace transaction retains the attempted call even if the tool rolls back. See the [execution trace specification](EXECUTION_TRACE_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

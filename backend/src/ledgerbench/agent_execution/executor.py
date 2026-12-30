@@ -1,5 +1,6 @@
 """Trusted transaction owner for run-scoped gateway calls."""
 
+from collections.abc import Callable
 from time import monotonic
 from typing import Protocol
 
@@ -14,6 +15,7 @@ from ledgerbench.agent_tools import (
     ToolGateway,
     ToolRegistry,
 )
+from ledgerbench.execution_trace.recorder import TraceRecordingError
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.repository import BenchmarkRunRepository
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
@@ -94,7 +96,13 @@ class GatewayToolExecutor:
                 and self.context.references.run_id == self.context.run_id
             )
 
-    def execute(self, call: ToolCall, *, deadline: float) -> ToolExecution:
+    def execute(
+        self,
+        call: ToolCall,
+        *,
+        deadline: float,
+        record_success: Callable[[Session, ToolExecution], None] | None = None,
+    ) -> ToolExecution:
         committing = False
         try:
             with self._sessions() as session, session.begin():
@@ -105,13 +113,18 @@ class GatewayToolExecutor:
                 result = gateway.execute(call)
                 if isinstance(result.response, ToolFailure):
                     raise _RejectedCall(result)
+                if record_success is not None:
+                    try:
+                        record_success(session, result)
+                    except Exception:
+                        raise TraceRecordingError() from None
                 if monotonic() >= deadline:
                     raise ToolDeadlineExceeded()
                 committing = True
             return result
         except _RejectedCall as error:
             return error.execution
-        except ToolDeadlineExceeded:
+        except (ToolDeadlineExceeded, TraceRecordingError):
             raise
         except Exception:
             if not committing and monotonic() >= deadline:

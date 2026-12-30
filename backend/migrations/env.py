@@ -7,6 +7,7 @@ from sqlalchemy.pool import NullPool
 from ledgerbench.core.config import load_database_settings
 from ledgerbench.db.base import Base
 from ledgerbench.db.engine import CONNECT_TIMEOUT_SECONDS, build_database_url
+from ledgerbench.execution_trace import models as trace_models  # noqa: F401 - Register execution trace events.
 from ledgerbench.ledger.accounts import models as account_models  # noqa: F401 - Register LedgerAccount.
 from ledgerbench.ledger.journal import models as journal_models  # noqa: F401 - Register journal tables.
 from ledgerbench.runs import models  # noqa: F401 - Register BenchmarkRun on Base.metadata.

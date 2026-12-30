@@ -8,6 +8,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledgerbench.agent_tools import ToolErrorCode
+from ledgerbench.execution_trace.events import TraceStatus
 from ledgerbench.model_adapters import ModelErrorCode, ModelIdentity, ModelResponse, ModelUsage
 from ledgerbench.scenarios.task_evidence import TaskEvidence
 
@@ -37,6 +38,7 @@ class Termination(StrEnum):
     MODEL_ERROR = "model_error"
     TOOL_ERROR = "tool_error"
     CANCELLED = "cancelled"
+    TRACE_ERROR = "trace_error"
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,3 +78,5 @@ class AgentExecutionResult:
     final_response: ModelResponse | None
     task_evidence: TaskEvidence
     errors: tuple[ExecutionIssue, ...]
+    execution_id: UUID | None = None
+    trace_status: TraceStatus | None = None
