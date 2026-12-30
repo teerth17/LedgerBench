@@ -1,33 +1,27 @@
 """Trusted, opt-in refund protection integrated with keyed gateway execution."""
 
-from dataclasses import dataclass
-
 from sqlalchemy.orm import Session
 
 from ledgerbench.agent_tools import (
     ToolCall,
-    ToolErrorCode,
     ToolExecutionContext,
-    ToolGateway,
     ToolRegistry,
 )
 from ledgerbench.agent_tools.contracts import RefundRequest, ToolModel
 from ledgerbench.agent_tools.references import InvalidToolReferenceError, RunReferences
 from ledgerbench.guardrails.contracts import (
-    EvaluationStatus,
     PolicyAction,
     PolicyContext,
     PolicyDecision,
-    PolicyEvaluationEvidence,
     PolicyEvidence,
     PolicyFact,
     PolicyFinancialState,
     PolicyIdentity,
     PolicyReason,
 )
-from ledgerbench.guardrails.engine import PolicyEngine
+from ledgerbench.guardrails.protected import ProtectedExecution as ProtectedRefundExecution
+from ledgerbench.guardrails.protected import execute_protected_tool
 from ledgerbench.guardrails.registry import PolicyRegistration, PolicyRegistry
-from ledgerbench.idempotency.contracts import IdempotencyStatus, IdempotentExecution
 from ledgerbench.simulator.payments.exceptions import PaymentNotFoundError
 from ledgerbench.simulator.refunds.schemas import RefundCapacity
 from ledgerbench.simulator.refunds.service import RefundService
@@ -86,12 +80,6 @@ _POLICIES = PolicyRegistry(
 )
 
 
-@dataclass(frozen=True, slots=True)
-class ProtectedRefundExecution:
-    result: IdempotentExecution
-    policy: PolicyEvaluationEvidence | None
-
-
 def execute_protected_refund(
     session: Session,
     registry: ToolRegistry,
@@ -101,48 +89,24 @@ def execute_protected_refund(
     key: str | None = None,
 ) -> ProtectedRefundExecution:
     """Apply refund protection on demand, in the caller's transaction."""
-    gateway = ToolGateway(session, registry, runtime)
-    if call.name != "issue_refund":
-        return ProtectedRefundExecution(
-            gateway._idempotency_rejection(
-                call,
-                IdempotencyStatus.UNSUPPORTED_OPERATION,
-                "This entry point supports refunds only.",
-            ),
-            None,
-        )
 
-    evidence = None
-
-    def check(arguments: ToolModel) -> ToolErrorCode | None:
-        nonlocal evidence
-        # A snapshot taken before waiting for the run lock could miss a winning refund.
-        if session.connection().get_isolation_level() != "READ COMMITTED":
-            return ToolErrorCode.INVALID_CONTEXT
+    def collect_facts(arguments: ToolModel) -> tuple[PolicyFact, ...]:
         if not isinstance(arguments, RefundRequest):
-            return ToolErrorCode.INVALID_ARGUMENTS
+            raise ValueError("Expected validated refund arguments")
         try:
             payment_id = RunReferences(session, runtime).resolve("payment", arguments.payment_ref)
             capacity = RefundService(session).capacity(runtime.run_id, payment_id)
         except (InvalidToolReferenceError, PaymentNotFoundError):
-            facts = ()
-        else:
-            facts = (PolicyFact(reference=arguments.payment_ref, observation=capacity),)
-        validated_call = call.model_copy(update={"arguments": arguments.model_dump(mode="json")})
-        evidence = (
-            PolicyEngine(registry, _POLICIES)
-            .evaluate(
-                runtime=runtime,
-                call=validated_call,
-                state=PolicyFinancialState(run_id=runtime.run_id, facts=facts),
-            )
-            .evidence
-        )
-        if evidence.status is EvaluationStatus.FAILED:
-            return ToolErrorCode.EXECUTION_ERROR
-        if evidence.action is not PolicyAction.ALLOW:
-            return ToolErrorCode.POLICY_DENIED
-        return None
+            return ()
+        return (PolicyFact(reference=arguments.payment_ref, observation=capacity),)
 
-    result = gateway._execute_idempotent(call, key=key, before_dispatch=check)
-    return ProtectedRefundExecution(result, evidence)
+    return execute_protected_tool(
+        session,
+        registry,
+        runtime,
+        call,
+        key=key,
+        operation="issue_refund",
+        policies=_POLICIES,
+        collect_facts=collect_facts,
+    )

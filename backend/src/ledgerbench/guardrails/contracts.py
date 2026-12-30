@@ -49,8 +49,13 @@ class PolicyContext(_Contract):
     effect: ToolEffect
 
 
+class PayeeInvoice(_Contract):
+    run_id: UUID
+    vendor_id: UUID | None
+
+
 type PolicyObservation = (
-    InvoiceSettlement | RefundCapacity | RefundTotals | VendorPaymentDestinationRead
+    InvoiceSettlement | RefundCapacity | RefundTotals | VendorPaymentDestinationRead | PayeeInvoice
 )
 
 
@@ -69,6 +74,7 @@ class PolicyFact(_Contract):
             RefundCapacity,
             RefundTotals,
             VendorPaymentDestinationRead,
+            PayeeInvoice,
         ):
             raise ValueError("Expected a concrete simulator observation")
         return schema.model_validate(
@@ -109,6 +115,13 @@ class PolicyReason(StrEnum):
     REFUND_CAPACITY_EXHAUSTED = "refund_capacity_exhausted"
     REFUND_EXCEEDS_CAPACITY = "refund_exceeds_capacity"
     REFUND_WITHIN_CAPACITY = "refund_within_capacity"
+    PAYEE_INVOICE_NOT_FOUND = "payee_invoice_not_found"
+    PAYEE_INVOICE_UNAUTHORIZED = "payee_invoice_unauthorized"
+    PAYEE_DESTINATION_UNKNOWN = "payee_destination_unknown"
+    PAYEE_WRONG_VENDOR = "payee_wrong_vendor"
+    PAYEE_INACTIVE = "payee_inactive"
+    PAYEE_UNVERIFIED = "payee_unverified"
+    PAYEE_VERIFIED = "payee_verified"
 
 
 class PolicyEvidence(_Contract):

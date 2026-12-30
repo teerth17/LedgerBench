@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 5 and Subphases 6.1 and 6.2 are complete. Subphase 6.3 (Refund Protection) is in progress. Trusted callers can enforce refund capacity through the keyed refund entry point. Licensing is pending confirmation. See the [refund protection specification](docs/REFUND_PROTECTION_SPECIFICATION.md).
+Phases 1 through 5 and Subphases 6.1 through 6.3 are complete. Subphase 6.4 (Payee Verification) is in progress. Trusted callers can verify vendor destinations through the keyed payment entry point. Licensing is pending confirmation. See the [payee verification specification](docs/PAYEE_VERIFICATION_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 
