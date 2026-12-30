@@ -16,7 +16,7 @@ The guardrail engine retains each decision and applies **DENY > REQUIRE_REVIEW >
 
 Agent approval claims are invalid tool arguments. Simulated human decisions on existing manual reviews lack an immutable binding to the exact operation, amount, destination, and command key. This phase therefore defers the execution of approved requests and leaves operations requiring review blocked.
 
-Exact idempotent replay returns the stored receipt before policy evaluation. Conflicting keys are rejected before dispatch. New attempts evaluate current state under the caller's transaction and existing read-committed run-lock boundary. Automatic enforcement by execution mode remains in 6.6.
+Exact idempotent replay returns the stored receipt before policy evaluation. Conflicting explicit keys are rejected before dispatch. New attempts evaluate current state under the caller's transaction and existing read-committed run-lock boundary. The agent gateway selects this path for protected runs. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 From `backend/`, run the focused checks. Set up [disposable PostgreSQL](../README.md#postgresql-integration-tests) for the integration tests.
 

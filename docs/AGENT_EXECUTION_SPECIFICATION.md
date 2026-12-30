@@ -22,6 +22,16 @@ Scenario `max_steps` caps the sum of attempted model requests and attempted tool
 
 Only a complete `tool_calls` turn can dispatch tools. A normal stop, truncation, content filter, unknown finish reason, invalid response, budget limit, timeout, or cancellation has a distinct execution outcome. A model stop or tool receipt does not verify business success.
 
+## Execution modes
+
+The runner verifies the persisted mode before opening a trace or sending a model request. The agent gateway checks mode and lifecycle again for each valid call, under the run lock for financial mutations. Mode, idempotency keys, and approval configuration are controlled by the runtime.
+
+In protected mode, vendor payments use payee, invoice, and configured approval policies. Refunds use capacity and configured approval policies. Exact commands replay a stored receipt before policy evaluation. The runtime derives a run-scoped key from the tool name, version, and canonical validated arguments, including defaults. Identical commands within a run replay even across execution attempts. The model tool-call ID correlates results and does not affect receipt identity.
+
+`GatewayToolExecutor(..., approval=ApprovalRequirements(...))` accepts separate inclusive vendor payment and refund thresholds in cents. Unset thresholds disable review requirements. Denial takes precedence over review, which takes precedence over allow. A denial, review requirement, or policy error blocks the mutation and creates no receipt. Review approval does not resume a blocked call. Unprotected agent calls skip optional policies and receipts while retaining the same validation, lifecycle, execution limits, and simulator invariants.
+
+Traces record the verified mode and bounded policy evidence. A durable success trace and a new financial effect and receipt commit together. A replay records the returned receipt without claiming a second effect. Rejected calls record their outcome separately from the rolled-back tool transaction. The evaluator scores authoritative financial state and task evidence independently of the execution mode.
+
 ## Transactions and task evidence
 
 The executor checks the committed run and scenario snapshot before the first model request. The gateway checks run context for each call. The executor opens a fresh PostgreSQL session for each dispatched call, commits success, rolls back rejection or failure, and closes the session before the next model request. It applies a PostgreSQL statement timeout based on the remaining deadline and checks the deadline again before commit. A failed commit can leave its outcome unknown. Such calls have their own count and are not retried.

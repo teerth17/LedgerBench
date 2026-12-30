@@ -16,6 +16,7 @@ from ledgerbench.agent_tools import (
     ToolRegistry,
 )
 from ledgerbench.execution_trace.recorder import TraceRecordingError
+from ledgerbench.guardrails.approvals import ApprovalRequirements
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.repository import BenchmarkRunRepository
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
@@ -66,10 +67,13 @@ class GatewayToolExecutor:
         sessions: sessionmaker[Session],
         registry: ToolRegistry,
         initialized: ScenarioInitializationResult,
+        *,
+        approval: ApprovalRequirements | None = None,
     ) -> None:
         self._sessions = sessions
         self._registry = registry
         self._initialized = initialized
+        self._approval = approval
         self._context = ToolExecutionContext.from_initialization(initialized, registry)
 
     @property
@@ -110,7 +114,7 @@ class GatewayToolExecutor:
                 gateway = ToolGateway(session, self.registry, self.context)
                 if monotonic() >= deadline:
                     raise ToolDeadlineExceeded()
-                result = gateway.execute(call)
+                result = gateway.execute_agent(call, approval=self._approval)
                 if isinstance(result.response, ToolFailure):
                     raise _RejectedCall(result)
                 if record_success is not None:

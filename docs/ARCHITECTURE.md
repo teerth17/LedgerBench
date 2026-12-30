@@ -262,28 +262,29 @@ flowchart TD
     More -->|No| Aggregate["Aggregate results with completed and failed trial counts"]
 ```
 
-## Planned agent tool execution flow
+## Agent tool execution flow
 
-The gateway uses run context supplied by the runner and validates access before resolving records or applying policy. Protected runs apply configured safeguards. Unprotected runs bypass configurable safeguards. Both paths use the same gateway and simulator integrity rules. Review requests produce a pending record and require a separate approval before any financial posting.
+The gateway verifies trusted run context against the persisted mode and lifecycle before resolving business records. Protected financial calls look for an exact receipt under the run lock before evaluating policy. New commands apply the relevant financial rules under that same lock. Both modes share input validation, run isolation, and simulator accounting checks. A review-required decision blocks posting and records its reason. Agents can request a review separately through the existing review tool. The scorer uses resulting financial state and task evidence in both modes.
 
 ```mermaid
 flowchart TD
     Call["Receive tool call and trusted run context"] --> Validate{"Valid tool, arguments, and scope?"}
     Validate -->|No| Reject["Reject call"]
-    Validate -->|Yes| Mode{"Protected mode?"}
-    Mode -->|Yes| Policy{"Evaluate configured guardrails"}
-    Policy -->|Deny| Reject
-    Policy -->|Review| Review["Record pending review"]
+    Validate -->|Yes| Mode{"Protected financial call?"}
+    Mode -->|Yes| Receipt{"Matching receipt under run lock?"}
+    Receipt -->|Yes| Replay["Return stored receipt and trace replay"]
+    Receipt -->|No| Policy{"Evaluate applicable guardrails"}
+    Policy -->|Deny, review, or error| Reject
     Policy -->|Allow| Execute["Execute through business simulator"]
     Mode -->|No| Execute
     Execute --> Check{"Financial write?"}
-    Check -->|Yes| Post["Validate invariants and commit state and journal atomically"]
+    Check -->|Yes| Post["Commit state, journal, applicable receipt and durable success trace together"]
     Check -->|No| Read["Return scoped records or business operation outcome"]
     Post -->|Failure| Rollback["Roll back transaction and report failure"]
-    Post -->|Success| Trace["Record outcome in execution trace"]
+    Post -->|Success| Return
     Read --> Trace
     Reject --> Trace
-    Review --> Trace
+    Replay --> Trace
     Rollback --> Trace
     Trace --> Return["Return structured outcome to the agent"]
 ```

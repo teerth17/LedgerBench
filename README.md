@@ -35,14 +35,14 @@ The proposed modular monolith uses Ports and Adapters. A REST API and CLI will i
 
 ## Agent modes
 
-- **Protected** is the mode for configured financial guardrails once enforcement is connected.
-- **Unprotected** is the comparison baseline for those guardrails.
+- **Protected** applies replay protection and the applicable refund, payee, invoice, and approval policies to agent financial calls.
+- **Unprotected** runs agent calls through the simulator for comparison without the optional guardrails.
 
 Both modes use the controlled gateway and preserve run isolation, balanced journals, and atomic writes.
 
 ## Development status
 
-Phases 1 through 5 and Subphases 6.1 through 6.4 are complete. Subphase 6.5 (Invoice and Approval Policies) is in progress. The explicit protected paths enforce invoice settlement rules and support configurable review thresholds for payments and refunds. Licensing is pending confirmation. See the [invoice and approval policy specification](docs/INVOICE_APPROVAL_POLICY_SPECIFICATION.md).
+Phases 1 through 5 and Subphases 6.1 through 6.5 are complete. Subphase 6.6 (Protected vs. Unprotected Mode Integration) is in progress. The agent gateway checks the persisted run mode on every valid call. Licensing is pending confirmation. See the [agent execution specification](docs/AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 

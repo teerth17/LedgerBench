@@ -27,7 +27,7 @@ The response has `kind: success` with an output object or `kind: error` with a c
 
 ## Policy and verification
 
-Run scoping, schema validation, lifecycle, and transaction isolation apply in both execution modes. Excessive refunds and misdirected synthetic destinations remain executable when domain rules permit. The catalog limits available actions. Business authorization, guardrails, an execution loop, and durable tracing are deferred.
+Agent calls use `execute_agent`. The gateway verifies the persisted run mode and applies the existing keyed policy paths to protected vendor payments and refunds. Unprotected calls bypass optional safeguards. Run scoping, schema validation, lifecycle, transaction isolation, and the simulator's accounting rules apply in both modes. Trusted simulator callers can still invoke `execute` directly. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 From `backend/`, with the disposable PostgreSQL setup documented in the [README](../README.md):
 

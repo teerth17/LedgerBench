@@ -60,6 +60,8 @@ class TraceCapture:
     ) -> tuple[TraceEvent, ...]:
         response = result.response
         assert isinstance(response, ToolSuccess)
+        if isinstance(result.trace_outcome, ToolCompleted):
+            return (self.event(result.trace_outcome, request=request, call=call),)
         output = response.output
         ref_field = {"issue_refund": "refund_ref", "execute_vendor_payment": "payment_ref"}.get(
             name
