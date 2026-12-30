@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 4 of 10 |
-| Subphases complete | 32/60 (53.33%) |
-| Next subphase | Phase 5, Subphase 5.7 — Execution Trace Recording |
-| Pending | 28 subphases |
+| Phases complete | 5 of 10 |
+| Subphases complete | 33/60 (55%) |
+| Next subphase | Phase 6, Subphase 6.1 — Guardrail Policy Interface |
+| Pending | 27 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -135,7 +135,9 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 5 — Agent Execution Engine
 
-**Progress** — 6/7 subphases complete (85.71%)
+**Progress** — 7/7 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Run agents through interchangeable model adapters and controlled tools.
 
@@ -157,7 +159,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 5.6 Agent Execution Loop
   - **Scope** — Coordinate model turns, tool results, and stop conditions.
   - **Local verification** — Use a test adapter to exercise a multi-turn run and a termination condition.
-- [ ] 5.7 Execution Trace Recording
+- [x] 5.7 Execution Trace Recording
   - **Scope** — Persist ordered events with run and tool correlation identifiers.
   - **Local verification** — Inspect a trace containing successful and rejected actions.
 
@@ -167,7 +169,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
-- [ ] 6.1 Policy engine interface
+- [ ] 6.1 Guardrail Policy Interface
   - **Scope** — Define how safeguards return allow, deny, or review decisions.
   - **Local verification** — Verify decision handling with deterministic policies.
 - [ ] 6.2 Idempotency protection

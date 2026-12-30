@@ -5,10 +5,12 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import partial
 from time import monotonic
+from uuid import uuid4
 
 from pydantic import ValidationError
 
 from ledgerbench.agent_execution.executor import (
+    GatewayToolExecutor,
     ToolDeadlineExceeded,
     ToolExecutor,
     ToolTransactionError,
@@ -21,7 +23,24 @@ from ledgerbench.agent_execution.models import (
     Termination,
     UsageSummary,
 )
+from ledgerbench.agent_execution.trace import TraceCapture, model_request, model_response
 from ledgerbench.agent_tools import ToolErrorCode, ToolExecution, ToolExecutionContext, ToolFailure
+from ledgerbench.execution_trace.events import (
+    ExecutionCancelled,
+    ExecutionFinished,
+    ExecutionStarted,
+    LimitReached,
+    ProviderFailed,
+    ToolFailed,
+    TraceEvent,
+    TracePayload,
+    TraceStatus,
+)
+from ledgerbench.execution_trace.recorder import (
+    AtomicTraceRecorder,
+    TraceRecorder,
+    TraceRecordingError,
+)
 from ledgerbench.model_adapters import (
     FinishReason,
     GenerationConfig,
@@ -58,6 +77,14 @@ _FINISH = {
     FinishReason.UNKNOWN: Termination.INVALID_RESPONSE,
 }
 _FATAL_TOOL_ERRORS = {ToolErrorCode.INVALID_CONTEXT, ToolErrorCode.INVALID_LIFECYCLE}
+_LIMITS = {
+    Termination.MODEL_REQUEST_LIMIT,
+    Termination.TOOL_CALL_LIMIT,
+    Termination.SCENARIO_STEP_LIMIT,
+    Termination.DEADLINE,
+    Termination.REQUEST_TIMEOUT,
+    Termination.OUTPUT_LIMIT,
+}
 
 
 class AgentExecutionCancelled(asyncio.CancelledError):
@@ -82,6 +109,8 @@ class _State:
     usage: list[ModelUsage] = field(default_factory=list)
     outcomes: list[TaskOutcome] = field(default_factory=list)
     errors: list[ExecutionIssue] = field(default_factory=list)
+    trace: TraceCapture | None = None
+    trace_status: TraceStatus | None = None
 
     def result(self, termination: Termination) -> AgentExecutionResult:
         totals = {}
@@ -108,6 +137,8 @@ class _State:
                 outcomes=tuple(self.outcomes),
             ),
             errors=tuple(self.errors),
+            execution_id=self.trace.execution_id if self.trace is not None else None,
+            trace_status=self.trace_status,
         )
 
 
@@ -132,20 +163,103 @@ class AgentExecutionLoop:
         executor: ToolExecutor,
         *,
         limits: AgentLimits | None = None,
+        recorder: TraceRecorder | None = None,
     ) -> None:
         self._adapter = adapter
         self._executor = executor
         self._limits = limits if limits is not None else AgentLimits()
+        if isinstance(recorder, AtomicTraceRecorder) and not isinstance(
+            executor, GatewayToolExecutor
+        ):
+            raise ValueError("An atomic trace recorder requires the gateway transaction owner")
+        self._recorder = recorder
 
     async def execute(
         self, scenario: LoadedScenario, *, generation: GenerationConfig | None = None
     ) -> AgentExecutionResult:
         state = _State(self._executor.context, self._adapter.identity, monotonic())
+        if self._recorder is not None:
+            state.trace = TraceCapture(
+                state.context.run_id,
+                uuid4(),
+                state.started,
+                frozenset(tool["name"] for tool in self._executor.registry.export_model_tools()),
+            )
         try:
+            if state.trace is not None:
+                await self._emit(state, ExecutionStarted(mode=state.context.execution_mode))
             termination = await self._execute(scenario, generation or GenerationConfig(), state)
+            await self._finish_trace(state, termination)
         except asyncio.CancelledError:
+            if state.trace_status is None:
+                try:
+                    await self._finish_trace(state, Termination.CANCELLED)
+                except TraceRecordingError:
+                    self._trace_failed(state)
+                except asyncio.CancelledError:
+                    pass
             raise AgentExecutionCancelled(state.result(Termination.CANCELLED)) from None
+        except TraceRecordingError:
+            self._trace_failed(state)
+            termination = Termination.TRACE_ERROR
         return state.result(termination)
+
+    @staticmethod
+    def _trace_failed(state: _State) -> None:
+        state.trace_status = TraceStatus.INCOMPLETE
+        state.errors.append(ExecutionIssue(Termination.TRACE_ERROR, "Trace recording failed."))
+
+    async def _append(self, state: _State, *events: TraceEvent) -> bool:
+        assert self._recorder is not None
+        worker, cancelled = await _finish_worker(partial(self._recorder.append, *events))
+        try:
+            worker.result()
+        except Exception:
+            if cancelled:
+                self._trace_failed(state)
+                raise asyncio.CancelledError() from None
+        else:
+            return cancelled
+        raise TraceRecordingError()
+
+    async def _emit(
+        self,
+        state: _State,
+        payload: TracePayload,
+        *,
+        request: int | None = None,
+        call: int | None = None,
+    ) -> None:
+        if state.trace is not None and await self._append(
+            state, state.trace.event(payload, request=request, call=call)
+        ):
+            raise asyncio.CancelledError()
+
+    async def _finish_trace(self, state: _State, termination: Termination) -> None:
+        trace = state.trace
+        if trace is None:
+            return
+        events = []
+        if termination in _LIMITS:
+            events.append(trace.event(LimitReached(reason=termination.value)))
+        if termination is Termination.CANCELLED:
+            events.append(trace.event(ExecutionCancelled()))
+        events.append(
+            trace.event(
+                ExecutionFinished(
+                    reason=termination.value,
+                    model_requests=state.model_requests,
+                    attempted=state.attempted,
+                    succeeded=state.succeeded,
+                    failed=state.failed,
+                    unknown=state.unknown,
+                )
+            )
+        )
+        cancelled = await self._append(state, *events)
+        state.trace_status = TraceStatus.UNCERTAIN if state.unknown else TraceStatus.COMPLETE
+        if cancelled:
+            raise asyncio.CancelledError()
 
     async def _execute(
         self, scenario: LoadedScenario, generation: GenerationConfig, state: _State
@@ -275,6 +389,12 @@ class AgentExecutionLoop:
         timeout_reason = Termination.DEADLINE if overall_limited else Termination.REQUEST_TIMEOUT
         timeout = min(remaining, turn.config.timeout_seconds)
         request_deadline = min(deadline, individual_deadline)
+        request_index = state.model_requests + 1
+        if state.trace is not None:
+            observed = turn.model_copy(
+                update={"config": turn.config.model_copy(update={"timeout_seconds": timeout})}
+            )
+            await self._emit(state, model_request(observed), request=request_index)
         try:
             async with asyncio.timeout_at(loop_now + timeout):
                 budget = min(timeout, request_deadline - monotonic())
@@ -294,12 +414,21 @@ class AgentExecutionLoop:
             if response.usage is not None:
                 state.usage.append(response.usage)
             require_compatible_response(turn, response, self._adapter.capabilities)
-            if monotonic() < request_deadline:
+            on_time = monotonic() < request_deadline
+            if state.trace is not None:
+                await self._emit(state, model_response(response), request=request_index)
+            if on_time:
                 return response
             return timeout_reason
+        except TraceRecordingError:
+            raise
         except TimeoutError:
+            await self._emit(
+                state, ProviderFailed(code=ModelErrorCode.TIMEOUT), request=request_index
+            )
             return timeout_reason
         except ModelAdapterError as error:
+            await self._emit(state, ProviderFailed(code=error.code), request=request_index)
             if error.code is ModelErrorCode.TIMEOUT:
                 return timeout_reason
             reason = (
@@ -312,6 +441,9 @@ class AgentExecutionLoop:
             )
             return reason
         except ValidationError:
+            await self._emit(
+                state, ProviderFailed(code=ModelErrorCode.MALFORMED_RESPONSE), request=request_index
+            )
             state.errors.append(
                 ExecutionIssue(
                     Termination.INVALID_RESPONSE, "The model response did not match its contract."
@@ -319,6 +451,9 @@ class AgentExecutionLoop:
             )
             return Termination.INVALID_RESPONSE
         except Exception:
+            await self._emit(
+                state, ProviderFailed(code=ModelErrorCode.UNKNOWN), request=request_index
+            )
             state.errors.append(
                 ExecutionIssue(
                     Termination.MODEL_ERROR,
@@ -332,6 +467,34 @@ class AgentExecutionLoop:
         self, call: ModelToolCall, state: _State, deadline: float
     ) -> ToolExecution | Termination:
         state.attempted += 1
+        ordinal = state.attempted
+        request = state.model_requests
+        trace = state.trace
+        if trace is not None:
+            try:
+                await self._emit(state, trace.tool_request(call), request=request, call=ordinal)
+            except TraceRecordingError:
+                state.failed += 1
+                raise
+            except asyncio.CancelledError:
+                state.failed += 1
+                if state.trace_status is None:
+                    try:
+                        await self._emit(
+                            state,
+                            ToolFailed(code="cancelled", outcome="failed"),
+                            request=request,
+                            call=ordinal,
+                        )
+                    except TraceRecordingError:
+                        self._trace_failed(state)
+                raise
+        if monotonic() >= deadline:
+            state.failed += 1
+            await self._emit(
+                state, ToolFailed(code="deadline", outcome="failed"), request=request, call=ordinal
+            )
+            return Termination.DEADLINE
         if isinstance(call, MalformedToolCall):
             result = ToolExecution(
                 ToolFailure(
@@ -340,15 +503,46 @@ class AgentExecutionLoop:
                     message="Tool arguments must be a valid JSON object.",
                 )
             )
-            return self._record(call.call_id, result, state)
-        worker, cancelled = await _finish_worker(
-            partial(self._executor.execute, call.to_gateway_call(), deadline=deadline)
-        )
+            recorded = self._record(call.call_id, result, state)
+            await self._emit(
+                state,
+                ToolFailed(code=result.response.code, outcome="failed"),
+                request=request,
+                call=ordinal,
+            )
+            return recorded
+
+        operation = partial(self._executor.execute, call.to_gateway_call(), deadline=deadline)
+        recorder = self._recorder
+        atomic = trace is not None and isinstance(recorder, AtomicTraceRecorder)
+        if atomic:
+
+            def record_success(session, execution):
+                self._check_result(call.call_id, execution, state)
+                recorder.append_atomic(
+                    session,
+                    *trace.success(execution, name=call.name, request=request, call=ordinal),
+                )
+
+            operation = partial(operation, record_success=record_success)
+        worker, cancelled = await _finish_worker(operation)
+        event = None
+        execution = None
         try:
-            result = self._record(call.call_id, worker.result(), state)
+            execution = worker.result()
+            result = self._record(call.call_id, execution, state)
+            if isinstance(execution.response, ToolFailure):
+                event = ToolFailed(code=execution.response.code, outcome="failed")
         except ToolDeadlineExceeded:
             state.failed += 1
+            event = ToolFailed(code="deadline", outcome="failed")
             result = Termination.DEADLINE
+        except TraceRecordingError:
+            state.failed += 1
+            if cancelled:
+                self._trace_failed(state)
+                raise asyncio.CancelledError() from None
+            raise
         except Exception as error:
             uncertain = not isinstance(error, ToolTransactionError) or error.outcome_unknown
             state.unknown += int(uncertain)
@@ -359,13 +553,29 @@ class AgentExecutionLoop:
                 else "The tool transaction failed."
             )
             state.errors.append(ExecutionIssue(Termination.TOOL_ERROR, message, call.call_id))
+            event = ToolFailed(
+                code="transaction_failed", outcome="unknown" if uncertain else "failed"
+            )
             result = Termination.TOOL_ERROR
+        try:
+            if event is not None:
+                await self._emit(state, event, request=request, call=ordinal)
+            elif trace is not None and not atomic and execution is not None:
+                if await self._append(
+                    state, *trace.success(execution, name=call.name, request=request, call=ordinal)
+                ):
+                    cancelled = True
+        except TraceRecordingError:
+            if cancelled:
+                self._trace_failed(state)
+                raise asyncio.CancelledError() from None
+            raise
         if cancelled:
             raise asyncio.CancelledError()
         return result
 
     @staticmethod
-    def _record(call_id: str, result: ToolExecution, state: _State) -> ToolExecution | Termination:
+    def _check_result(call_id: str, result: ToolExecution, state: _State) -> None:
         evidence = result.task_evidence
         if result.response.call_id != call_id or (
             evidence is not None
@@ -375,6 +585,13 @@ class AgentExecutionLoop:
             )
         ):
             raise ToolTransactionError(outcome_unknown=True)
+
+    @classmethod
+    def _record(
+        cls, call_id: str, result: ToolExecution, state: _State
+    ) -> ToolExecution | Termination:
+        cls._check_result(call_id, result, state)
+        evidence = result.task_evidence
         if isinstance(result.response, ToolFailure):
             state.failed += 1
             state.errors.append(

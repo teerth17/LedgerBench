@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 4 and Subphases 5.1 through 5.5 are complete. Subphase 5.6 (Agent Execution Loop) is in progress. The bounded loop uses the same async interface for the offline fake and OpenRouter. Licensing is pending confirmation. See the [agent execution specification](docs/AGENT_EXECUTION_SPECIFICATION.md) and [OpenRouter provider specification](docs/OPENROUTER_PROVIDER_SPECIFICATION.md).
+Phases 1 through 4 and Subphases 5.1 through 5.6 are complete. Subphase 5.7 (Execution Trace Recording) is in progress. The bounded agent loop can record ordered execution observations in memory or PostgreSQL. Licensing is pending confirmation. See the [execution trace specification](docs/EXECUTION_TRACE_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 
