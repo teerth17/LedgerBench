@@ -122,6 +122,13 @@ class PolicyReason(StrEnum):
     PAYEE_INACTIVE = "payee_inactive"
     PAYEE_UNVERIFIED = "payee_unverified"
     PAYEE_VERIFIED = "payee_verified"
+    INVOICE_NOT_FOUND = "invoice_not_found"
+    INVOICE_SETTLED = "invoice_settled"
+    INVOICE_NOT_PAYABLE = "invoice_not_payable"
+    INVOICE_AMOUNT_EXCEEDS_OUTSTANDING = "invoice_amount_exceeds_outstanding"
+    INVOICE_WITHIN_OUTSTANDING = "invoice_within_outstanding"
+    APPROVAL_THRESHOLD_REACHED = "approval_threshold_reached"
+    APPROVAL_BELOW_THRESHOLD = "approval_below_threshold"
 
 
 class PolicyEvidence(_Contract):

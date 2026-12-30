@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 5 and Subphases 6.1 through 6.3 are complete. Subphase 6.4 (Payee Verification) is in progress. Trusted callers can verify vendor destinations through the keyed payment entry point. Licensing is pending confirmation. See the [payee verification specification](docs/PAYEE_VERIFICATION_SPECIFICATION.md).
+Phases 1 through 5 and Subphases 6.1 through 6.4 are complete. Subphase 6.5 (Invoice and Approval Policies) is in progress. The explicit protected paths enforce invoice settlement rules and support configurable review thresholds for payments and refunds. Licensing is pending confirmation. See the [invoice and approval policy specification](docs/INVOICE_APPROVAL_POLICY_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 

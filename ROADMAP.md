@@ -6,8 +6,8 @@
 | --- | --- |
 | Phases complete | 5 of 10 |
 | Subphases complete | 37/60 (61.67%) |
-| Next subphase | Phase 6, Subphase 6.5 — Invoice and Approval Policies |
-| Pending | 23 subphases |
+| In progress | Phase 6, Subphase 6.5 — Invoice and Approval Policies |
+| Pending | 22 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -183,7 +183,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 6.4 Payee Verification
   - **Scope** — Check requested destinations against trusted payee data.
   - **Local verification** — Verify protected execution blocks or routes an unverified destination for review.
-- [ ] 6.5 Invoice and Approval Policies
+- [ ] 6.5 Invoice and Approval Policies **IN PROGRESS**
   - **Scope** — Validate invoice transitions and enforce configured approval conditions.
   - **Local verification** — Exercise allowed, denied, and review-required requests.
 - [ ] 6.6 Protected vs. unprotected integration

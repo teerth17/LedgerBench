@@ -186,6 +186,8 @@ The protected refund entry point checks authoritative refundable capacity after 
 
 The protected vendor payment entry point uses the same keyed policy boundary. It verifies ownership and status from run-scoped invoice and destination records. A destination row share lock keeps verification state stable through payment posting. See the [payee verification specification](PAYEE_VERIFICATION_SPECIFICATION.md).
 
+Protected vendor payments also check outstanding balances against settled payments under the existing run and invoice locks. The trusted caller can configure separate payment and refund review thresholds. A review-required decision blocks posting pending an operation-specific authorization mechanism. See the [invoice and approval policy specification](INVOICE_APPROVAL_POLICY_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

@@ -24,6 +24,7 @@ EFFECT_FIELDS = MappingProxyType(
 
 
 class IdempotencyStatus(StrEnum):
+    REVIEW_REQUIRED = "review_required"
     POLICY_DENIED = "policy_denied"
     EXECUTED = "executed"
     REPLAYED = "replayed"
