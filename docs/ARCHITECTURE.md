@@ -182,6 +182,8 @@ The standalone guardrail engine resolves a tool contract, validates its argument
 
 The gateway's explicit idempotent entry point uses the run lock to coordinate a validated financial mutation and its durable receipt. An exact replay returns the stored result with the current correlation ID. The caller owns commit and any trace write. See the [idempotency specification](IDEMPOTENCY_SPECIFICATION.md).
 
+The protected refund entry point checks authoritative refundable capacity after idempotency lookup, under the same run lock as posting. Replay returns the original receipt. A denied new request returns typed policy evidence without posting or reserving its key. See the [refund protection specification](REFUND_PROTECTION_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

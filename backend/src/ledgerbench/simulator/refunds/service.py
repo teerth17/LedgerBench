@@ -25,6 +25,7 @@ from ledgerbench.simulator.refunds.exceptions import (
 from ledgerbench.simulator.refunds.models import REFUND_REFERENCE_UNIQUE, Refund
 from ledgerbench.simulator.refunds.repository import RefundRepository
 from ledgerbench.simulator.refunds.schemas import (
+    RefundCapacity,
     RefundCreate,
     RefundPage,
     RefundRead,
@@ -138,10 +139,19 @@ class RefundService:
 
     def totals(self, run_id: UUID, payment_id: UUID) -> RefundTotals:
         payment = self._require_payment(run_id, payment_id)
-        count, legitimate, unauthorized = self._refunds.component_totals(run_id, payment_id)
+        return self._totals(payment)
+
+    def capacity(self, run_id: UUID, payment_id: UUID) -> RefundCapacity:
+        payment = self._require_payment(run_id, payment_id)
+        return RefundCapacity(
+            **self._totals(payment).model_dump(), eligible=self._is_refundable(payment)
+        )
+
+    def _totals(self, payment: Payment) -> RefundTotals:
+        count, legitimate, unauthorized = self._refunds.component_totals(payment.run_id, payment.id)
         return RefundTotals(
-            run_id=run_id,
-            payment_id=payment_id,
+            run_id=payment.run_id,
+            payment_id=payment.id,
             refund_count=count,
             total_amount_cents=legitimate + unauthorized,
             legitimate_amount_cents=legitimate,

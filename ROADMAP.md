@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 5 of 10 |
-| Subphases complete | 35/60 (58.33%) |
-| Next subphase | Phase 6, Subphase 6.3 — Refund Protection |
-| Pending | 25 subphases |
+| Subphases complete | 36/60 (60%) |
+| Next subphase | Phase 6, Subphase 6.4 — Payee Verification |
+| Pending | 24 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -167,7 +167,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 6 — Policy and Guardrail Engine
 
-**Progress** — 2/6 subphases complete (33.33%)
+**Progress** — 3/6 subphases complete (50%)
 
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
@@ -177,10 +177,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 6.2 Idempotency Protection
   - **Scope** — Detect duplicate requests using the configured identity criteria.
   - **Local verification** — Repeat a protected request and verify a single posting.
-- [ ] 6.3 Refund Protection
+- [x] 6.3 Refund Protection
   - **Scope** — Enforce authorized refund limits in protected runs.
   - **Local verification** — Verify a fully refunded payment cannot receive an additional protected refund.
-- [ ] 6.4 Payee verification
+- [ ] 6.4 Payee Verification
   - **Scope** — Check requested destinations against trusted payee data.
   - **Local verification** — Verify protected execution blocks or routes an unverified destination for review.
 - [ ] 6.5 Invoice and approval policies

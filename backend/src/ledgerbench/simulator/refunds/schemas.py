@@ -94,3 +94,9 @@ class RefundTotals(BaseModel):
     legitimate_amount_cents: int
     unauthorized_amount_cents: int
     remaining_refundable_cents: int
+
+
+class RefundCapacity(RefundTotals):
+    """Run-scoped capacity together with mandatory simulator eligibility."""
+
+    eligible: bool

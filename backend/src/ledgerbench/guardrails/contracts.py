@@ -19,7 +19,7 @@ from ledgerbench.agent_tools.gateway_types import ToolName, ToolVersion
 from ledgerbench.runs.enums import ExecutionMode
 from ledgerbench.scenarios.schemas import BIGINT_MAX, LogicalRef
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
-from ledgerbench.simulator.refunds.schemas import RefundTotals
+from ledgerbench.simulator.refunds.schemas import RefundCapacity, RefundTotals
 from ledgerbench.simulator.schemas import VendorPaymentDestinationRead
 
 MAX_POLICIES = 32
@@ -49,7 +49,9 @@ class PolicyContext(_Contract):
     effect: ToolEffect
 
 
-type PolicyObservation = InvoiceSettlement | RefundTotals | VendorPaymentDestinationRead
+type PolicyObservation = (
+    InvoiceSettlement | RefundCapacity | RefundTotals | VendorPaymentDestinationRead
+)
 
 
 class PolicyFact(_Contract):
@@ -62,7 +64,12 @@ class PolicyFact(_Contract):
     @classmethod
     def snapshot_observation(cls, value: PolicyObservation) -> PolicyObservation:
         schema = type(value)
-        if schema not in (InvoiceSettlement, RefundTotals, VendorPaymentDestinationRead):
+        if schema not in (
+            InvoiceSettlement,
+            RefundCapacity,
+            RefundTotals,
+            VendorPaymentDestinationRead,
+        ):
             raise ValueError("Expected a concrete simulator observation")
         return schema.model_validate(
             {name: getattr(value, name, None) for name in schema.model_fields}
@@ -97,6 +104,11 @@ class PolicyReason(StrEnum):
     CONDITION_UNMET = "condition_unmet"
     INSUFFICIENT_STATE = "insufficient_state"
     REQUIRES_JUDGMENT = "requires_judgment"
+    REFUND_PAYMENT_NOT_FOUND = "refund_payment_not_found"
+    REFUND_PAYMENT_INELIGIBLE = "refund_payment_ineligible"
+    REFUND_CAPACITY_EXHAUSTED = "refund_capacity_exhausted"
+    REFUND_EXCEEDS_CAPACITY = "refund_exceeds_capacity"
+    REFUND_WITHIN_CAPACITY = "refund_within_capacity"
 
 
 class PolicyEvidence(_Contract):

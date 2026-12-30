@@ -62,6 +62,7 @@ _DOMAIN_REJECTION = (
     LedgerAccountNotFoundError,
 )
 _MESSAGES = {
+    ToolErrorCode.POLICY_DENIED: "The refund was denied by policy.",
     ToolErrorCode.UNKNOWN_TOOL: "Tool is unavailable in this catalog.",
     ToolErrorCode.VERSION_MISMATCH: "Requested tool version is unavailable.",
     ToolErrorCode.INVALID_ARGUMENTS: "Arguments do not satisfy the tool input contract.",
@@ -121,6 +122,15 @@ class ToolGateway:
 
     def execute_idempotent(self, call: ToolCall, *, key: str | None = None) -> IdempotentExecution:
         """Use a trusted command key in the caller's existing database transaction."""
+        return self._execute_idempotent(call, key=key)
+
+    def _execute_idempotent(
+        self,
+        call: ToolCall,
+        *,
+        key: str | None,
+        before_dispatch: Callable[[ToolModel], ToolErrorCode | None] | None = None,
+    ) -> IdempotentExecution:
         if key is None:
             return self._idempotency_rejection(
                 call, IdempotencyStatus.KEY_REQUIRED, "An idempotency key is required."
@@ -199,13 +209,19 @@ class ToolGateway:
 
         savepoint = self._session.begin_nested()
         execution = self._execute_validated(
-            call, definition, arguments, savepoint, record_success=record_success
+            call,
+            definition,
+            arguments,
+            savepoint,
+            record_success=record_success,
+            before_dispatch=before_dispatch,
         )
-        status = (
-            IdempotencyStatus.EXECUTED
-            if isinstance(execution.response, ToolSuccess)
-            else IdempotencyStatus.EXECUTION_FAILED
-        )
+        if isinstance(execution.response, ToolSuccess):
+            status = IdempotencyStatus.EXECUTED
+        elif execution.response.code is ToolErrorCode.POLICY_DENIED:
+            status = IdempotencyStatus.POLICY_DENIED
+        else:
+            status = IdempotencyStatus.EXECUTION_FAILED
         return IdempotentExecution(status, execution)
 
     @staticmethod
@@ -268,6 +284,7 @@ class ToolGateway:
         savepoint: SessionTransaction | None = None,
         *,
         record_success: Callable[[ToolSuccess], None] | None = None,
+        before_dispatch: Callable[[ToolModel], ToolErrorCode | None] | None = None,
     ) -> ToolExecution:
         try:
             if savepoint is None:
@@ -275,6 +292,10 @@ class ToolGateway:
             with savepoint:
                 if error := self._run_error():
                     return self._failure(call, error)
+                if before_dispatch is not None:
+                    with self._session.no_autoflush:
+                        if error := before_dispatch(arguments):
+                            return self._failure(call, error)
                 execution = self._dispatch(call, definition, arguments)
                 if record_success is not None and isinstance(execution.response, ToolSuccess):
                     record_success(execution.response)

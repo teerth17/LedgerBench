@@ -15,6 +15,7 @@ from pydantic import (
 )
 
 from ledgerbench.agent_tools import TOOL_DEFINITIONS, ToolErrorCode
+from ledgerbench.guardrails.contracts import PolicyEvaluationEvidence
 from ledgerbench.model_adapters import FinishReason, ModelErrorCode, ModelUsage
 from ledgerbench.runs.enums import ExecutionMode
 
@@ -132,6 +133,9 @@ class ToolRequested(_Payload):
 class ToolCompleted(_Payload):
     kind: Literal["tool_result"] = "tool_result"
     idempotency: Literal["executed", "replayed"] | None = None
+    policy: PolicyEvaluationEvidence | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     effect_ref: EffectRef | None = None
     amount_cents: Cents | None = None
     legitimate_amount_cents: Cents | None = None
@@ -152,10 +156,18 @@ class ToolFailed(_Payload):
     kind: Literal["tool_error"] = "tool_error"
     idempotency: (
         Literal[
-            "conflict", "key_required", "invalid_key", "unsupported_operation", "execution_failed"
+            "conflict",
+            "key_required",
+            "invalid_key",
+            "unsupported_operation",
+            "execution_failed",
+            "policy_denied",
         ]
         | None
     ) = None
+    policy: PolicyEvaluationEvidence | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     code: ToolErrorCode | Literal["transaction_failed", "deadline", "cancelled"]
     outcome: Literal["failed", "unknown"]
 
