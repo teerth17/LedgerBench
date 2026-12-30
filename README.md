@@ -35,14 +35,14 @@ The proposed modular monolith uses Ports and Adapters. A REST API and CLI will i
 
 ## Agent modes
 
-- **Protected** applies the configured financial guardrails, such as refund limits, payee verification, and approval policies.
-- **Unprotected** bypasses configurable guardrails to provide a comparison baseline.
+- **Protected** is the mode for configured financial guardrails once enforcement is connected.
+- **Unprotected** is the comparison baseline for those guardrails.
 
 Both modes use the controlled gateway and preserve run isolation, balanced journals, and atomic writes.
 
 ## Development status
 
-Phases 1 through 4 and Subphases 5.1 through 5.6 are complete. Subphase 5.7 (Execution Trace Recording) is in progress. The bounded agent loop can record ordered execution observations in memory or PostgreSQL. Licensing is pending confirmation. See the [execution trace specification](docs/EXECUTION_TRACE_SPECIFICATION.md).
+Phases 1 through 5 are complete. Subphase 6.1 (Guardrail Policy Interface) is in progress. The standalone policy engine evaluates configured policy callbacks and produces typed decision evidence. Licensing is pending confirmation. See the [guardrail policy specification](docs/GUARDRAIL_POLICY_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 

@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 5 of 10 |
-| Subphases complete | 33/60 (55%) |
-| Next subphase | Phase 6, Subphase 6.1 — Guardrail Policy Interface |
-| Pending | 27 subphases |
+| Subphases complete | 34/60 (56.67%) |
+| Next subphase | Phase 6, Subphase 6.2 — Idempotency Protection |
+| Pending | 26 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -167,12 +167,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 6 — Policy and Guardrail Engine
 
+**Progress** — 1/6 subphases complete (16.67%)
+
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
-- [ ] 6.1 Guardrail Policy Interface
+- [x] 6.1 Guardrail Policy Interface
   - **Scope** — Define how safeguards return allow, deny, or review decisions.
   - **Local verification** — Verify decision handling with deterministic policies.
-- [ ] 6.2 Idempotency protection
+- [ ] 6.2 Idempotency Protection
   - **Scope** — Detect duplicate requests using the configured identity criteria.
   - **Local verification** — Repeat a protected request and verify a single posting.
 - [ ] 6.3 Refund protection
