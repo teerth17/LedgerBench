@@ -178,6 +178,8 @@ The agent execution loop drives model turns for a caller-initialized run. A trus
 
 An optional execution trace recorder tracks model and tool activity by run and execution attempt. PostgreSQL records successful tool effects and their trace evidence in the same transaction. A separate trace transaction retains the attempted call even if the tool rolls back. See the [execution trace specification](EXECUTION_TRACE_SPECIFICATION.md).
 
+The standalone guardrail engine resolves a tool contract, validates its arguments, and evaluates registered policies against a caller-supplied, run-scoped financial snapshot. It returns typed decision evidence. Future gateway enforcement will use the existing run lock and transaction to keep policy reads and financial execution atomic. See the [guardrail policy specification](GUARDRAIL_POLICY_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
