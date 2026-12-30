@@ -131,6 +131,7 @@ class ToolRequested(_Payload):
 
 class ToolCompleted(_Payload):
     kind: Literal["tool_result"] = "tool_result"
+    idempotency: Literal["executed", "replayed"] | None = None
     effect_ref: EffectRef | None = None
     amount_cents: Cents | None = None
     legitimate_amount_cents: Cents | None = None
@@ -140,9 +141,21 @@ class ToolCompleted(_Payload):
     )
     item_count: Count | None = None
 
+    @model_validator(mode="after")
+    def validate_replay(self) -> Self:
+        if self.idempotency == "replayed" and self.effect_ref is not None:
+            raise ValueError("A replay cannot report a new financial effect")
+        return self
+
 
 class ToolFailed(_Payload):
     kind: Literal["tool_error"] = "tool_error"
+    idempotency: (
+        Literal[
+            "conflict", "key_required", "invalid_key", "unsupported_operation", "execution_failed"
+        ]
+        | None
+    ) = None
     code: ToolErrorCode | Literal["transaction_failed", "deadline", "cancelled"]
     outcome: Literal["failed", "unknown"]
 

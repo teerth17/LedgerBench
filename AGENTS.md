@@ -19,6 +19,16 @@
 17. Update relevant documentation when behavior changes.
 18. Stop after completing the assigned scope.
 
+## Verification
+
+- Codex runs the relevant unit and integration tests and checks Ruff linting and formatting.
+- Verify migration changes against disposable PostgreSQL when migrations are affected.
+- Run full regression or full coverage only when explicitly requested.
+- The developer independently runs full regression. GitHub CI remains the final merge gate.
+- Reuse successful verification results when the relevant code and configuration have not changed.
+- Live provider calls require explicit approval.
+- Keep file inspection targeted and reports compact.
+
 ## Final report
 
 For every implementation task, include the following in the final report.
