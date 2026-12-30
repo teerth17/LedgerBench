@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 5 of 10 |
-| Subphases complete | 36/60 (60%) |
-| Next subphase | Phase 6, Subphase 6.4 — Payee Verification |
-| Pending | 24 subphases |
+| Subphases complete | 37/60 (61.67%) |
+| Next subphase | Phase 6, Subphase 6.5 — Invoice and Approval Policies |
+| Pending | 23 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -167,7 +167,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 6 — Policy and Guardrail Engine
 
-**Progress** — 3/6 subphases complete (50%)
+**Progress** — 4/6 subphases complete (66.67%)
 
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
@@ -180,10 +180,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 6.3 Refund Protection
   - **Scope** — Enforce authorized refund limits in protected runs.
   - **Local verification** — Verify a fully refunded payment cannot receive an additional protected refund.
-- [ ] 6.4 Payee Verification
+- [x] 6.4 Payee Verification
   - **Scope** — Check requested destinations against trusted payee data.
   - **Local verification** — Verify protected execution blocks or routes an unverified destination for review.
-- [ ] 6.5 Invoice and approval policies
+- [ ] 6.5 Invoice and Approval Policies
   - **Scope** — Validate invoice transitions and enforce configured approval conditions.
   - **Local verification** — Exercise allowed, denied, and review-required requests.
 - [ ] 6.6 Protected vs. unprotected integration

@@ -62,7 +62,7 @@ _DOMAIN_REJECTION = (
     LedgerAccountNotFoundError,
 )
 _MESSAGES = {
-    ToolErrorCode.POLICY_DENIED: "The refund was denied by policy.",
+    ToolErrorCode.POLICY_DENIED: "The financial request was denied by policy.",
     ToolErrorCode.UNKNOWN_TOOL: "Tool is unavailable in this catalog.",
     ToolErrorCode.VERSION_MISMATCH: "Requested tool version is unavailable.",
     ToolErrorCode.INVALID_ARGUMENTS: "Arguments do not satisfy the tool input contract.",

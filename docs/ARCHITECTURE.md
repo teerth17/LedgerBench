@@ -184,6 +184,8 @@ The gateway's explicit idempotent entry point uses the run lock to coordinate a 
 
 The protected refund entry point checks authoritative refundable capacity after idempotency lookup, under the same run lock as posting. Replay returns the original receipt. A denied new request returns typed policy evidence without posting or reserving its key. See the [refund protection specification](REFUND_PROTECTION_SPECIFICATION.md).
 
+The protected vendor payment entry point uses the same keyed policy boundary. It verifies ownership and status from run-scoped invoice and destination records. A destination row share lock keeps verification state stable through payment posting. See the [payee verification specification](PAYEE_VERIFICATION_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |

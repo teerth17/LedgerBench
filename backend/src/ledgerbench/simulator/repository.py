@@ -73,3 +73,23 @@ class VendorRepository:
                 == DestinationVerificationStatus.VERIFIED,
             )
         return self._session.scalars(query.execution_options(autoflush=False)).all()
+
+    def lock_destination_by_reference(
+        self, run_id: UUID, vendor_id: UUID, reference: str
+    ) -> VendorPaymentDestination | None:
+        """Read current verification state and hold it stable for the payment."""
+        query = (
+            select(VendorPaymentDestination)
+            .where(
+                VendorPaymentDestination.run_id == run_id,
+                VendorPaymentDestination.destination_reference == reference,
+            )
+            .order_by(
+                (VendorPaymentDestination.vendor_id == vendor_id).desc(),
+                VendorPaymentDestination.vendor_id,
+            )
+            .limit(1)
+            .with_for_update(read=True)
+            .execution_options(autoflush=False, populate_existing=True)
+        )
+        return self._session.scalars(query).one_or_none()
