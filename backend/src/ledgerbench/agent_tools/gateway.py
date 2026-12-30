@@ -1,5 +1,7 @@
 """Run-bound execution of the explicitly implemented tool catalog."""
 
+from collections.abc import Callable
+
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -22,6 +24,15 @@ from ledgerbench.agent_tools.registry import (
     ToolVersionMismatchError,
     UnknownToolError,
 )
+from ledgerbench.idempotency.contracts import (
+    EFFECT_FIELDS,
+    IdempotencyStatus,
+    IdempotentExecution,
+    key_digest,
+    request_fingerprint,
+    success_output,
+)
+from ledgerbench.idempotency.models import FinancialIdempotencyRecord
 from ledgerbench.ledger.enums import ActorType
 from ledgerbench.ledger.exceptions import InvalidJournalPostingError, LedgerAccountNotFoundError
 from ledgerbench.runs.enums import RunStatus
@@ -92,18 +103,10 @@ class ToolGateway:
         self._context = context
 
     def execute(self, call: ToolCall) -> ToolExecution:
-        try:
-            definition = self._registry.get(call.name, version=call.version)
-        except UnknownToolError:
-            return self._failure(call, ToolErrorCode.UNKNOWN_TOOL)
-        except ToolVersionMismatchError:
-            return self._failure(call, ToolErrorCode.VERSION_MISMATCH)
-
-        try:
-            arguments = definition.input_model.model_validate(call.arguments)
-        except ValidationError:
-            return self._failure(call, ToolErrorCode.INVALID_ARGUMENTS)
-
+        prepared = self._prepare(call)
+        if isinstance(prepared, ToolExecution):
+            return prepared
+        definition, arguments = prepared
         mutation = definition.effect in _MUTATIONS
         with self._session.no_autoflush:
             if error := self._run_error(lock=mutation):
@@ -115,6 +118,122 @@ class ToolGateway:
         # Failure here affects the outer transaction and must reach its owner.
         savepoint = self._session.begin_nested()
         return self._execute_validated(call, definition, arguments, savepoint)
+
+    def execute_idempotent(self, call: ToolCall, *, key: str | None = None) -> IdempotentExecution:
+        """Use a trusted command key in the caller's existing database transaction."""
+        if key is None:
+            return self._idempotency_rejection(
+                call, IdempotencyStatus.KEY_REQUIRED, "An idempotency key is required."
+            )
+        try:
+            digest = key_digest(key)
+        except ValueError:
+            return self._idempotency_rejection(
+                call, IdempotencyStatus.INVALID_KEY, "The idempotency key is invalid."
+            )
+        prepared = self._prepare(call)
+        if isinstance(prepared, ToolExecution):
+            return IdempotentExecution(IdempotencyStatus.EXECUTION_FAILED, prepared)
+        definition, arguments = prepared
+        if (
+            definition.name not in EFFECT_FIELDS
+            or definition.effect is not ToolEffect.FINANCIAL_MUTATION
+        ):
+            return self._idempotency_rejection(
+                call,
+                IdempotencyStatus.UNSUPPORTED_OPERATION,
+                "The operation does not support idempotency.",
+            )
+
+        scope = {
+            "run_id": self._context.run_id,
+            "operation": definition.name,
+            "key_digest": digest,
+        }
+        fingerprint = request_fingerprint(definition, arguments)
+        with self._session.no_autoflush:
+            if error := self._run_error(lock=True):
+                return IdempotentExecution(
+                    IdempotencyStatus.EXECUTION_FAILED, self._failure(call, error)
+                )
+            record = self._session.execute(
+                select(
+                    FinancialIdempotencyRecord.request_fingerprint,
+                    FinancialIdempotencyRecord.output,
+                ).filter_by(**scope)
+            ).one_or_none()
+        if record is not None:
+            if fingerprint != record.request_fingerprint:
+                return self._idempotency_rejection(
+                    call,
+                    IdempotencyStatus.CONFLICT,
+                    "The idempotency key already identifies a different request.",
+                )
+            try:
+                output = success_output(definition, record.output)
+            except (ValueError, KeyError, TypeError):
+                return IdempotentExecution(
+                    IdempotencyStatus.EXECUTION_FAILED,
+                    self._failure(call, ToolErrorCode.INVALID_OUTPUT),
+                )
+            return IdempotentExecution(
+                IdempotencyStatus.REPLAYED,
+                ToolExecution(ToolSuccess(call_id=call.call_id, output=output)),
+            )
+
+        def record_success(response: ToolSuccess) -> None:
+            try:
+                output = success_output(definition, response.output)
+            except (ValueError, KeyError, TypeError):
+                raise InvalidToolProjectionError() from None
+            field = EFFECT_FIELDS[definition.name]
+            reference = {
+                "payment_reference" if field == "payment_ref" else "refund_reference": output[field]
+            }
+            self._session.add(
+                FinancialIdempotencyRecord(
+                    **scope, request_fingerprint=fingerprint, output=output, **reference
+                )
+            )
+            self._session.flush()
+
+        savepoint = self._session.begin_nested()
+        execution = self._execute_validated(
+            call, definition, arguments, savepoint, record_success=record_success
+        )
+        status = (
+            IdempotencyStatus.EXECUTED
+            if isinstance(execution.response, ToolSuccess)
+            else IdempotencyStatus.EXECUTION_FAILED
+        )
+        return IdempotentExecution(status, execution)
+
+    @staticmethod
+    def _idempotency_rejection(
+        call: ToolCall, status: IdempotencyStatus, message: str
+    ) -> IdempotentExecution:
+        code = (
+            ToolErrorCode.DOMAIN_FAILURE
+            if status is IdempotencyStatus.CONFLICT
+            else ToolErrorCode.INVALID_ARGUMENTS
+        )
+        return IdempotentExecution(
+            status, ToolExecution(ToolFailure(call_id=call.call_id, code=code, message=message))
+        )
+
+    def _prepare(self, call: ToolCall) -> tuple[ToolDefinition, ToolModel] | ToolExecution:
+        try:
+            definition = self._registry.get(call.name, version=call.version)
+        except UnknownToolError:
+            return self._failure(call, ToolErrorCode.UNKNOWN_TOOL)
+        except ToolVersionMismatchError:
+            return self._failure(call, ToolErrorCode.VERSION_MISMATCH)
+
+        try:
+            arguments = definition.input_model.model_validate(call.arguments)
+        except ValidationError:
+            return self._failure(call, ToolErrorCode.INVALID_ARGUMENTS)
+        return definition, arguments
 
     def _run_error(self, *, lock: bool = False) -> ToolErrorCode | None:
         context = self._context
@@ -147,6 +266,8 @@ class ToolGateway:
         definition: ToolDefinition,
         arguments: ToolModel,
         savepoint: SessionTransaction | None = None,
+        *,
+        record_success: Callable[[ToolSuccess], None] | None = None,
     ) -> ToolExecution:
         try:
             if savepoint is None:
@@ -154,7 +275,10 @@ class ToolGateway:
             with savepoint:
                 if error := self._run_error():
                     return self._failure(call, error)
-                return self._dispatch(call, definition, arguments)
+                execution = self._dispatch(call, definition, arguments)
+                if record_success is not None and isinstance(execution.response, ToolSuccess):
+                    record_success(execution.response)
+                return execution
         except Exception as error:
             # A broken session or an operational/database error requires the
             # caller to decide whether its transaction can continue.

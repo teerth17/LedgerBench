@@ -418,7 +418,7 @@ def test_issued_invoice_is_immutable(factory, seeded):
         for statement in (
             "DELETE FROM invoices WHERE id = :id",
             "TRUNCATE invoices, payments, refunds, communications, "
-            "manual_reviews, manual_review_events",
+            "manual_reviews, manual_review_events, financial_idempotency_records",
         ):
             with pytest.raises(IntegrityError) as failure, session.begin_nested():
                 session.execute(text(statement), {"id": issued.id})

@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 5 are complete. Subphase 6.1 (Guardrail Policy Interface) is in progress. The standalone policy engine evaluates configured policy callbacks and produces typed decision evidence. Licensing is pending confirmation. See the [guardrail policy specification](docs/GUARDRAIL_POLICY_SPECIFICATION.md).
+Phases 1 through 5 and Subphase 6.1 are complete. Subphase 6.2 (Idempotency Protection) is in progress. Trusted callers can explicitly request durable idempotency for refunds and vendor payments. Licensing is pending confirmation. See the [idempotency specification](docs/IDEMPOTENCY_SPECIFICATION.md).
 
 Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
 

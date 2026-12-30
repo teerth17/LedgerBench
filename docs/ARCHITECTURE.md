@@ -180,6 +180,8 @@ An optional execution trace recorder tracks model and tool activity by run and e
 
 The standalone guardrail engine resolves a tool contract, validates its arguments, and evaluates registered policies against a caller-supplied, run-scoped financial snapshot. It returns typed decision evidence. Future gateway enforcement will use the existing run lock and transaction to keep policy reads and financial execution atomic. See the [guardrail policy specification](GUARDRAIL_POLICY_SPECIFICATION.md).
 
+The gateway's explicit idempotent entry point uses the run lock to coordinate a validated financial mutation and its durable receipt. An exact replay returns the stored result with the current correlation ID. The caller owns commit and any trace write. See the [idempotency specification](IDEMPOTENCY_SPECIFICATION.md).
+
 ## Planned technology stack
 
 | Area | Technology |
