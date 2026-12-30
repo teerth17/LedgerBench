@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 5 of 10 |
-| Subphases complete | 37/60 (61.67%) |
-| In progress | Phase 6, Subphase 6.5 — Invoice and Approval Policies |
-| Pending | 22 subphases |
+| Subphases complete | 38/60 (63.33%) |
+| In progress | Phase 6, Subphase 6.6 — Protected vs. Unprotected Mode Integration |
+| Pending | 21 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -167,7 +167,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 6 — Policy and Guardrail Engine
 
-**Progress** — 4/6 subphases complete (66.67%)
+**Progress** — 5/6 subphases complete (83.33%)
 
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
@@ -183,10 +183,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 6.4 Payee Verification
   - **Scope** — Check requested destinations against trusted payee data.
   - **Local verification** — Verify protected execution blocks or routes an unverified destination for review.
-- [ ] 6.5 Invoice and Approval Policies **IN PROGRESS**
+- [x] 6.5 Invoice and Approval Policies
   - **Scope** — Validate invoice transitions and enforce configured approval conditions.
   - **Local verification** — Exercise allowed, denied, and review-required requests.
-- [ ] 6.6 Protected vs. unprotected integration
+- [ ] 6.6 Protected vs. Unprotected Mode Integration **IN PROGRESS**
   - **Scope** — Expose mode selection and apply the appropriate policy behavior.
   - **Local verification** — Run matched scenarios and verify both modes retain ledger and isolation invariants.
 

@@ -24,7 +24,7 @@ The gateway takes its existing run row lock before checking the key. It writes t
 
 `trace_outcome(result)` returns a typed payload for the existing tool-result or tool-error event. It distinguishes original execution, replay, conflict, and failure. A replay carries no new effect reference or financial amount. Write original success evidence within the same transaction as the tool, or publish it after confirmed commit. Append confirmed rejection evidence in a separate trace transaction when the caller rolls back. A lost commit acknowledgment remains a transaction outcome to resolve, not a confirmed failure.
 
-The standalone guardrail evaluator remains read-only. This opt-in gateway method is available to trusted callers in either mode. Distinct keys identify distinct commands, even when their business arguments match. The ordinary gateway and simulator retain their existing behavior. There is no automatic key assignment, expiry, or provider retry. The migration refuses to downgrade a populated receipt table.
+The standalone guardrail evaluator remains read-only. Trusted callers can supply explicit keys in either mode. Distinct explicit keys identify distinct commands, even when their business arguments match. The protected agent gateway derives receipt keys from validated commands. Receipts are retained for the run. The migration refuses to downgrade a populated receipt table. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 ## Local verification
 

@@ -110,6 +110,7 @@ class _State:
     outcomes: list[TaskOutcome] = field(default_factory=list)
     errors: list[ExecutionIssue] = field(default_factory=list)
     trace: TraceCapture | None = None
+    trace_started: bool = False
     trace_status: TraceStatus | None = None
 
     def result(self, termination: Termination) -> AgentExecutionResult:
@@ -186,8 +187,6 @@ class AgentExecutionLoop:
                 frozenset(tool["name"] for tool in self._executor.registry.export_model_tools()),
             )
         try:
-            if state.trace is not None:
-                await self._emit(state, ExecutionStarted(mode=state.context.execution_mode))
             termination = await self._execute(scenario, generation or GenerationConfig(), state)
             await self._finish_trace(state, termination)
         except asyncio.CancelledError:
@@ -237,7 +236,7 @@ class AgentExecutionLoop:
 
     async def _finish_trace(self, state: _State, termination: Termination) -> None:
         trace = state.trace
-        if trace is None:
+        if trace is None or not state.trace_started:
             return
         events = []
         if termination in _LIMITS:
@@ -288,6 +287,13 @@ class AgentExecutionLoop:
             return Termination.TOOL_ERROR
         if not running:
             return Termination.INVALID_CONTEXT
+        if state.trace is not None:
+            cancelled = await self._append(
+                state, state.trace.event(ExecutionStarted(mode=state.context.execution_mode))
+            )
+            state.trace_started = True
+            if cancelled:
+                raise asyncio.CancelledError()
 
         history: list[ModelMessage] = [
             SystemMessage(content=_INSTRUCTIONS),
@@ -532,7 +538,11 @@ class AgentExecutionLoop:
             execution = worker.result()
             result = self._record(call.call_id, execution, state)
             if isinstance(execution.response, ToolFailure):
-                event = ToolFailed(code=execution.response.code, outcome="failed")
+                event = (
+                    execution.trace_outcome
+                    if isinstance(execution.trace_outcome, ToolFailed)
+                    else ToolFailed(code=execution.response.code, outcome="failed")
+                )
         except ToolDeadlineExceeded:
             state.failed += 1
             event = ToolFailed(code="deadline", outcome="failed")

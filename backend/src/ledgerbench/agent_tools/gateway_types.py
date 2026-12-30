@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, JsonValue, StringConstraints
@@ -16,6 +16,9 @@ from ledgerbench.scenarios.initialization_result import (
     ScenarioReferences,
 )
 from ledgerbench.scenarios.task_evidence import TaskEvidence
+
+if TYPE_CHECKING:
+    from ledgerbench.execution_trace.events import ToolCompleted, ToolFailed
 
 CallId = Annotated[str, StringConstraints(strict=True, pattern=r"^[a-zA-Z0-9._:-]{1,200}$")]
 ToolName = Annotated[str, StringConstraints(strict=True, min_length=1, max_length=64)]
@@ -113,3 +116,4 @@ class ToolExecution:
 
     response: ToolSuccess | ToolFailure
     task_evidence: TaskEvidence | None = field(default=None, repr=False)
+    trace_outcome: "ToolCompleted | ToolFailed | None" = field(default=None, repr=False)

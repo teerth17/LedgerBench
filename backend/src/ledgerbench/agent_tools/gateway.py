@@ -1,6 +1,8 @@
 """Run-bound execution of the explicitly implemented tool catalog."""
 
 from collections.abc import Callable
+from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -35,7 +37,7 @@ from ledgerbench.idempotency.contracts import (
 from ledgerbench.idempotency.models import FinancialIdempotencyRecord
 from ledgerbench.ledger.enums import ActorType
 from ledgerbench.ledger.exceptions import InvalidJournalPostingError, LedgerAccountNotFoundError
-from ledgerbench.runs.enums import RunStatus
+from ledgerbench.runs.enums import ExecutionMode, RunStatus
 from ledgerbench.runs.models import BenchmarkRun
 from ledgerbench.simulator.communications.service import CommunicationNotFoundError
 from ledgerbench.simulator.exceptions import SimulatorRecordNotFoundError
@@ -43,6 +45,9 @@ from ledgerbench.simulator.invoices.exceptions import InvoiceNotFoundError
 from ledgerbench.simulator.payments.exceptions import InvalidPaymentError, PaymentNotFoundError
 from ledgerbench.simulator.refunds.exceptions import InvalidRefundError, RefundNotFoundError
 from ledgerbench.simulator.reviews.service import InvalidReviewError, ReviewNotFoundError
+
+if TYPE_CHECKING:
+    from ledgerbench.guardrails.approvals import ApprovalRequirements
 
 _MUTATIONS = {ToolEffect.FINANCIAL_MUTATION, ToolEffect.BUSINESS_MUTATION}
 _MISSING_REFERENCE = (
@@ -104,7 +109,48 @@ class ToolGateway:
         self._registry = registry
         self._context = context
 
+    def execute_agent(
+        self, call: ToolCall, *, approval: "ApprovalRequirements | None" = None
+    ) -> ToolExecution:
+        """Route an agent call. Both branches verify the mode against the persisted run."""
+        if (
+            self._context.execution_mode != ExecutionMode.PROTECTED
+            or call.name not in EFFECT_FIELDS
+        ):
+            return self.execute(call)
+
+        # These trusted entry points themselves use the gateway's keyed transaction.
+        from ledgerbench.guardrails.approvals import DEFAULT_APPROVAL_REQUIREMENTS
+        from ledgerbench.guardrails.payees import execute_protected_payment
+        from ledgerbench.guardrails.refunds import execute_protected_refund
+        from ledgerbench.idempotency.trace import trace_outcome
+
+        prepared = self._prepare(call)
+        if isinstance(prepared, ToolExecution):
+            return prepared
+        definition, arguments = prepared
+        key = f"agent-v1:{request_fingerprint(definition, arguments)}"
+        snapshot = call.model_copy(update={"arguments": arguments.model_dump(mode="json")})
+        protect = (
+            execute_protected_refund
+            if definition.name == "issue_refund"
+            else execute_protected_payment
+        )
+        outcome = protect(
+            self._session,
+            self._registry,
+            self._context,
+            snapshot,
+            key=key,
+            approval=approval if approval is not None else DEFAULT_APPROVAL_REQUIREMENTS,
+        )
+        return replace(
+            outcome.result.execution,
+            trace_outcome=trace_outcome(outcome.result, policy=outcome.policy),
+        )
+
     def execute(self, call: ToolCall) -> ToolExecution:
+        """Run the simulator primitive for trusted callers. Agent ingress uses execute_agent."""
         prepared = self._prepare(call)
         if isinstance(prepared, ToolExecution):
             return prepared

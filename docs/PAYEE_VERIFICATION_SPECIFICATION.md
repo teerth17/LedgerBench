@@ -1,6 +1,6 @@
 # Payee verification
 
-Trusted callers can invoke `execute_protected_payment(session, registry, runtime, call, key=...)` from `ledgerbench.guardrails.payees`. This path accepts an `execute_vendor_payment` call and a stable command key. It is available in either mode when explicitly selected. Global mode enforcement is deferred to 6.6. The ordinary gateway and simulator retain their raw benchmark behavior.
+Trusted callers can invoke `execute_protected_payment(session, registry, runtime, call, key=...)` from `ledgerbench.guardrails.payees` with a stable command key. The agent gateway invokes this path for `execute_vendor_payment` in protected runs. The simulator retains its raw benchmark behavior. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 The policy accepts a destination only if it exists in the run, belongs to the payable invoice's vendor, is active, and is verified. The trusted invocation resolves the invoice and vendor from run-scoped records. Destination references can be shared by vendors, so the lookup prefers the invoice vendor's record. Communications and model claims cannot verify a destination. Verification uses stored state and changes neither destination registrations nor verification flags.
 

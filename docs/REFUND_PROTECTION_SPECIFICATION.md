@@ -1,6 +1,6 @@
 # Refund protection
 
-Trusted callers can invoke `execute_protected_refund(session, registry, runtime, call, key=...)` from `ledgerbench.guardrails.refunds`. This path accepts an `issue_refund` call and a stable command key. It is available in either run mode when explicitly selected. Global mode enforcement is deferred to 6.6. The ordinary gateway and simulator still support the raw benchmark behavior.
+Trusted callers can invoke `execute_protected_refund(session, registry, runtime, call, key=...)` from `ledgerbench.guardrails.refunds` with a stable command key. The agent gateway invokes this path for `issue_refund` in protected runs. The simulator retains its raw benchmark behavior. See the [agent execution specification](AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
 
 The policy uses the existing validated positive integer-cent input. Under the gateway's run lock, it resolves the original payment within the run and reads capacity from the simulator. Eligible payments are settled incoming payments. Remaining capacity is the original amount less the legitimate portion of prior refunds. The policy uses committed records and the caller's own earlier writes. It accepts a partial refund or an exact-capacity refund in full. An excessive request is denied without reducing the amount.
 
