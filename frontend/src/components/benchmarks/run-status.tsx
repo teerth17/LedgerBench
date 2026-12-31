@@ -46,6 +46,7 @@ export function RunStatusView({ runId }: { runId: string }) {
           className="rounded-md border border-slate-300 bg-white px-3 py-2 font-medium hover:bg-slate-50">
           Refresh status
         </button>
+        <Link href={`/replays?run=${runId}`} className="font-medium text-blue-700 underline">Open replay</Link>
         <Link href="/benchmarks" className="font-medium text-blue-700 underline">New benchmark run</Link>
       </div>
       {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900">{error}</p>}

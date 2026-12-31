@@ -1,5 +1,6 @@
 """Read trace events by run and execution with bounded keyset pagination."""
 
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from uuid import UUID
 
@@ -19,8 +20,14 @@ class TraceSummary:
 
 
 class ExecutionTraceQuery:
-    def __init__(self, sessions: sessionmaker[Session]) -> None:
+    def __init__(self, sessions: sessionmaker[Session] | Session) -> None:
+        """Use independent reads by default, or borrow a caller-owned snapshot."""
         self._sessions = sessions
+
+    def _read_session(self) -> AbstractContextManager[Session]:
+        return (
+            nullcontext(self._sessions) if isinstance(self._sessions, Session) else self._sessions()
+        )
 
     def attempts(
         self, run_id: UUID, *, after: UUID | None = None, limit: int = 100
@@ -30,7 +37,7 @@ class ExecutionTraceQuery:
         query = select(Row.execution_id).where(Row.run_id == run_id, Row.sequence == 1)
         if after is not None:
             query = query.where(Row.execution_id > after)
-        with self._sessions() as session:
+        with self._read_session() as session:
             return tuple(session.scalars(query.order_by(Row.execution_id).limit(limit)))
 
     def page(
@@ -38,7 +45,7 @@ class ExecutionTraceQuery:
     ) -> tuple[RecordedEvent, ...]:
         if type(after) is not int or type(limit) is not int or after < 0 or not 1 <= limit <= 200:
             raise ValueError("Invalid trace pagination")
-        with self._sessions() as session:
+        with self._read_session() as session:
             rows = session.scalars(
                 select(Row)
                 .where(Row.run_id == run_id, Row.execution_id == execution_id, Row.sequence > after)
@@ -85,7 +92,7 @@ class ExecutionTraceQuery:
             )
             .scalar_subquery()
         )
-        with self._sessions() as session:
+        with self._read_session() as session:
             count, pending, reason, unknown = session.execute(
                 select(
                     func.count(),

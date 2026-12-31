@@ -2,7 +2,7 @@ import "server-only";
 
 export async function fetchLedgerBench(
   path: string,
-  options: RequestInit = {},
+  { query, ...options }: RequestInit & { query?: URLSearchParams } = {},
   timeout = 5_000,
 ) {
   const endpoint = new URL(process.env.LEDGERBENCH_API_URL ?? "http://127.0.0.1:8000/api/v1");
@@ -13,6 +13,7 @@ export async function fetchLedgerBench(
     throw new TypeError("Invalid LedgerBench API URL");
   }
   endpoint.pathname = `${endpoint.pathname.replace(/\/+$/, "")}/${path}`;
+  if (query) endpoint.search = query.toString();
   const deadline = AbortSignal.timeout(timeout);
   return fetch(endpoint, {
     ...options,

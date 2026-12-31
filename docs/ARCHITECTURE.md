@@ -213,6 +213,8 @@ The frontend is a separate npm project in `frontend/`. A shared App Router works
 
 The benchmark runner fetches the catalog and run options on the Next.js server. Same-origin handlers forward submission and status requests to FastAPI. The persisted run UUID identifies a refreshable status page that reads actual database checkpoints. The offline scripted model exercises the same trial lifecycle and evaluator. See the [benchmark runner](BENCHMARK_RUNNER_INTERFACE.md).
 
+The replay viewer reads ordered trace events, linked postings, and recorded evaluation through a same-origin GET relay. FastAPI takes a read-only PostgreSQL snapshot for each page and resolves postings through run-scoped payment and refund references. Cash movement comes from committed journal lines, while realized loss and exposure come from the persisted evaluator result. See the [replay viewer](REPLAY_VIEWER.md).
+
 | Component | Responsibility |
 | --- | --- |
 | Presentation layer | Expose scenario discovery, run configuration, comparisons, and the leaderboard. |

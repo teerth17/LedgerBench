@@ -29,6 +29,8 @@ The loop closes each database transaction before the next model request. If trac
 
 Typed payloads are limited to 16 KiB in the recorder, with a separate 32 KiB JSONB constraint. The projection keeps model and communication text, raw arguments, exceptions, credential fields, evaluator criteria, and continuation metadata out of the trace. It retains counts and typed observations, so trace data alone cannot reconstruct a conversation. The database enforces storage metadata and immutability. The recorder enforces the detailed event schema. Restrictive foreign keys keep traces attached to their runs and execution starts. Downgrade requires the trace table to be empty.
 
+The local replay viewer uses this safe projection and the persisted sequence. Its read endpoint links an original financial tool effect to a committed journal in the same run. See the [replay contract and fixture](REPLAY_VIEWER.md).
+
 ## Local verification
 
 Run from `backend/`. Use the [disposable PostgreSQL setup](../README.md#postgresql-integration-tests) for integration and migration checks.
