@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 6 and Subphases 7.1 through 7.4 are complete. Subphase 7.5 (Results aggregation) is in progress. Licensing is pending confirmation.
+Phases 1 through 7 are complete. Subphase 8.1 (Frontend initialization) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -116,6 +116,32 @@ uv run --locked python -c "import ledgerbench; print('LedgerBench package initia
 ```
 
 uv resolves dependencies, synchronizes the environment, and installs the backend package with one tool. It creates `backend/.venv` to keep project packages separate from the system Python and other projects. Commit `backend/uv.lock` so contributors can synchronize the same resolved project dependencies. Git excludes `backend/.venv` because it contains generated, machine-specific files that uv can recreate locally.
+
+### Run the frontend locally
+
+The frontend uses Next.js App Router, TypeScript, Tailwind CSS, and ESLint. The root page runs independently of the API and needs no environment variables. Keep provider and database credentials in backend settings.
+
+From the repository root, use Node.js 24 and npm to install from `frontend/package-lock.json` and open the development page at [http://localhost:3000](http://localhost:3000).
+
+```powershell
+cd frontend
+npm ci
+npm run dev
+```
+
+From `frontend/`, run lint and type checks independently of the production build.
+
+```powershell
+npm run lint
+npm run typecheck
+```
+
+To verify production startup, stop the development server and run the build and start commands from `frontend/`.
+
+```powershell
+npm run build
+npm start
+```
 
 ### Run the API locally
 
