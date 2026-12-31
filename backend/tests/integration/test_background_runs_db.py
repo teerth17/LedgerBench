@@ -176,11 +176,11 @@ def test_claim_is_atomic_and_a_duplicate_dispatch_cannot_execute(app_for, catalo
         entered = []
         execute = worker._execute_claimed
 
-        async def execute_claimed(claimed_id, loaded):
+        async def execute_claimed(claimed_id, loaded, *, factory=None):
             entered.append(claimed_id)
             with sessions() as session:
                 assert BenchmarkTrialService(session).get(claimed_id).run.status == "initializing"
-            await execute(claimed_id, loaded)
+            await execute(claimed_id, loaded, factory=factory)
 
         monkeypatch.setattr(worker, "_execute_claimed", execute_claimed)
 

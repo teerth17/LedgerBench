@@ -6,6 +6,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
+from functools import partial
 from threading import BoundedSemaphore
 from uuid import UUID
 
@@ -23,10 +24,12 @@ from ledgerbench.execution_trace import PostgresTraceRecorder
 from ledgerbench.model_adapters import ModelAdapter, ModelCapabilities, ModelIdentity
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.exceptions import InvalidRunTransitionError
-from ledgerbench.runs.trials import BenchmarkTrialCreate, BenchmarkTrialService
+from ledgerbench.runs.suites import BenchmarkSuiteCreate, BenchmarkSuiteService
+from ledgerbench.runs.trials import BenchmarkTrialCreate, BenchmarkTrialService, ModelBinding
 from ledgerbench.scenarios import LoadedScenario, ScenarioRegistry
 
 type AdapterFactory = Callable[[], AbstractAsyncContextManager[ModelAdapter]]
+type SuiteAdapterFactory = Callable[[str], AbstractAsyncContextManager[ModelAdapter]]
 
 _log = logging.getLogger(__name__)
 
@@ -41,6 +44,13 @@ class _ModelBinding:
     capabilities: ModelCapabilities
 
 
+@dataclass(frozen=True, slots=True)
+class _QueuedTrial:
+    run_id: UUID
+    scenario: LoadedScenario
+    adapter: AdapterFactory
+
+
 class BackgroundRunExecutor:
     """Use a bounded, process-local queue and one worker with its own sessions."""
 
@@ -51,43 +61,99 @@ class BackgroundRunExecutor:
         adapters: AdapterFactory,
         *,
         capacity: int = 16,
+        suite_adapters: SuiteAdapterFactory | None = None,
     ) -> None:
         self._sessions = sessions
         self._scenarios = scenarios
         self._adapters = adapters
+        self._suite_adapters = suite_adapters
         self._registry = ToolRegistry.default()
         self._slots = BoundedSemaphore(capacity)
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ledgerbench-run")
 
-    async def _model_binding(self) -> _ModelBinding:
-        async with self._adapters() as adapter:
+    @staticmethod
+    async def _model_binding(factory: AdapterFactory) -> _ModelBinding:
+        async with factory() as adapter:
             return _ModelBinding(adapter.identity, adapter.capabilities)
 
     def submit(self, request: BenchmarkTrialCreate) -> UUID:
-        if not self._slots.acquire(blocking=False):
-            raise BackgroundQueueFullError()
-        try:
-            request = BenchmarkTrialCreate.model_validate(request)
-            loaded = self._scenarios.get(request.run.scenario_key, request.run.scenario_version)
-            binding = asyncio.run(self._model_binding())
+        def prepare() -> tuple[UUID, tuple[_QueuedTrial, ...]]:
+            checked = BenchmarkTrialCreate.model_validate(request)
+            loaded = self._scenarios.get(checked.run.scenario_key, checked.run.scenario_version)
+            binding = asyncio.run(self._model_binding(self._adapters))
             with self._sessions.begin() as session:
                 run_id = (
                     BenchmarkTrialService(session)
-                    .create(request, scenario=loaded, adapter=binding, registry=self._registry)
+                    .create(checked, scenario=loaded, adapter=binding, registry=self._registry)
                     .run.id
                 )
+            return run_id, (_QueuedTrial(run_id, loaded, self._adapters),)
+
+        return self._submit(prepare)
+
+    def submit_suite(self, request: BenchmarkSuiteCreate) -> UUID:
+        request = BenchmarkSuiteCreate.model_validate(request)
+        with self._sessions() as session:
+            if BenchmarkSuiteService(session).already_submitted(request):
+                return request.submission_id
+        return self._submit(partial(self._prepare_suite, request))
+
+    def _prepare_suite(
+        self, request: BenchmarkSuiteCreate
+    ) -> tuple[UUID, tuple[_QueuedTrial, ...]]:
+        scenarios = {
+            (scenario.key, scenario.version): self._scenarios.get(scenario.key, scenario.version)
+            for scenario in request.scenarios
+        }
+        factories: dict[tuple[str, str], AdapterFactory] = {}
+        bindings: dict[tuple[str, str], ModelBinding] = {}
+        for model in request.models:
+            key = (model.provider, model.name)
+            factory = (
+                partial(self._suite_adapters, model.name)
+                if self._suite_adapters
+                else self._adapters
+            )
+            factories[key] = factory
+            bindings[key] = asyncio.run(self._model_binding(factory))
+
+        with self._sessions.begin() as session:
+            run_ids = BenchmarkSuiteService(session).create(
+                request, scenarios=scenarios, bindings=bindings, registry=self._registry
+            )
+        if not run_ids:
+            return request.submission_id, ()
+
+        return request.submission_id, tuple(
+            _QueuedTrial(
+                run_id,
+                scenarios[(run.scenario_key, run.scenario_version)],
+                factories[(run.model_provider, run.model_name)],
+            )
+            for run_id, run in zip(run_ids, (trial.run for trial in request.expand()), strict=True)
+        )
+
+    def _submit(self, prepare: Callable[[], tuple[UUID, tuple[_QueuedTrial, ...]]]) -> UUID:
+        if not self._slots.acquire(blocking=False):
+            raise BackgroundQueueFullError()
+        scheduled = False
+        try:
+            identifier, trials = prepare()
+            if not trials:
+                return identifier
             try:
-                future = self._worker.submit(self._execute, run_id, loaded)
+                future = self._worker.submit(self._execute_trials, trials)
             except RuntimeError:
-                # Shutdown can reject dispatch after commit. The accepted ID remains observable.
-                self._mark_failed(run_id)
-                self._slots.release()
+                # Shutdown can reject dispatch after commit. The accepted IDs remain observable.
+                for trial in trials:
+                    self._mark_failed(trial.run_id)
             else:
+                scheduled = True
                 future.add_done_callback(self._finished)
-            return run_id
-        except BaseException:
-            self._slots.release()
-            raise
+            return identifier
+        finally:
+            if not scheduled:
+                self._slots.release()
 
     def close(self) -> None:
         self._worker.shutdown(wait=True)
@@ -97,13 +163,24 @@ class BackgroundRunExecutor:
         if future.exception() is not None:
             _log.error("A background trial could not persist its lifecycle outcome.")
 
-    def _execute(self, run_id: UUID, loaded: LoadedScenario) -> None:
+    def _execute_trials(self, trials: tuple[_QueuedTrial, ...]) -> None:
+        for trial in trials:
+            try:
+                self._execute(trial.run_id, trial.scenario, factory=trial.adapter)
+            except Exception:
+                _log.error(
+                    "Could not persist lifecycle outcome for background run %s.", trial.run_id
+                )
+
+    def _execute(
+        self, run_id: UUID, loaded: LoadedScenario, *, factory: AdapterFactory | None = None
+    ) -> None:
         with self._sessions.begin() as session:
             claimed = BenchmarkTrialService(session).claim(run_id)
         if not claimed:
             return
         try:
-            asyncio.run(self._execute_claimed(run_id, loaded))
+            asyncio.run(self._execute_claimed(run_id, loaded, factory=factory))
         except (Exception, asyncio.CancelledError):
             self._mark_failed(run_id)
 
@@ -115,8 +192,10 @@ class BackgroundRunExecutor:
                 # A terminal transition may have won before failure could be recorded.
                 return
 
-    async def _execute_claimed(self, run_id: UUID, loaded: LoadedScenario) -> None:
-        async with self._adapters() as adapter:
+    async def _execute_claimed(
+        self, run_id: UUID, loaded: LoadedScenario, *, factory: AdapterFactory | None = None
+    ) -> None:
+        async with (factory or self._adapters)() as adapter:
             with self._sessions.begin() as session:
                 trial = BenchmarkTrialService(session).initialize(
                     run_id, scenario=loaded, adapter=adapter, registry=self._registry, claimed=True

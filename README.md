@@ -42,9 +42,11 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 6 and Subphase 7.1 (Run management) are complete. Subphase 7.2 (Background execution) is in progress. Licensing is pending confirmation.
+Phases 1 through 6 and Subphases 7.1 and 7.2 are complete. Subphase 7.3 (Benchmark suites) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and the existing OpenRouter adapter to enable submission. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
+
+Submit a bounded scenario, model, mode, and repetition matrix to `POST /api/v1/suites`. See the [benchmark suite specification](docs/BENCHMARK_SUITE_SPECIFICATION.md).
 
 ### Chart of accounts
 

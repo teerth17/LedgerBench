@@ -142,13 +142,18 @@ class BenchmarkTrialService:
         scenario: LoadedScenario,
         adapter: ModelBinding,
         registry: ToolRegistry,
+        suite_id: UUID | None = None,
+        suite_position: int | None = None,
     ) -> BenchmarkTrialRead:
         request = BenchmarkTrialCreate.model_validate(request)
         configuration = _configuration(request, request.run, scenario, adapter, registry)
         with self._session.begin_nested():
             run = self._runs.create(request.run)
             trial = BenchmarkTrial(
-                run_id=run.id, configuration=configuration.model_dump(mode="json")
+                run_id=run.id,
+                configuration=configuration.model_dump(mode="json"),
+                suite_id=suite_id,
+                suite_position=suite_position,
             )
             self._session.add(trial)
             self._session.flush()
