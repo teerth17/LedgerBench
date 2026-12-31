@@ -87,6 +87,40 @@ def test_registry_routes_single_run_to_selected_adapter_without_openrouter(app_f
         assert persisted.configuration.model.model == MODEL
 
 
+def test_runner_options_and_default_offline_trial(app_for, monkeypatch):
+    build, sessions = app_for
+    monkeypatch.setitem(OpenRouterSettings.model_config, "env_file", None)
+    monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    monkeypatch.setenv("OPENROUTER_MODEL", MODEL)
+
+    def unexpected_openrouter(model):
+        pytest.fail("Listing run options and running the default fake must be offline")
+
+    monkeypatch.setattr(OpenRouterModelAdapter, "for_model", unexpected_openrouter)
+    with TestClient(build()) as client:
+        response = client.get(f"{RUNS}/options")
+        assert response.status_code == 200
+        assert KEY not in response.text
+        assert response.json() == {
+            "providers": [
+                {"provider": "fake", "models": ["scripted"], "live_inference": False},
+                {"provider": "openrouter", "models": [MODEL], "live_inference": True},
+            ],
+            "execution_modes": ["protected", "unprotected"],
+        }
+        run_id = submit(client, payload())
+        result = terminal(client, run_id)
+        assert result["status"] == "completed" and result["realized_loss_cents"] == "0"
+        assert result["run_id"] == str(run_id)
+        assert result["scenario_key"] == KEYS[0] and result["scenario_version"] == "1.0.0"
+        assert result["execution_mode"] == "protected" and result["seed"] == 42
+        assert result["model"] == {"adapter": "fake", "adapter_version": "1.0", "model": "scripted"}
+        assert client.get(f"{RUNS}/{uuid4()}").status_code == 404
+    with sessions() as session:
+        trial = BenchmarkTrialService(session).get(run_id)
+        assert trial.evaluation.realized_loss.total_cents == 0
+
+
 def test_mixed_provider_suite_keeps_identity_and_isolates_authentication_failure(app_for, caplog):
     build, sessions = app_for
     wire_models = []
@@ -168,9 +202,12 @@ def test_unsupported_provider_invalid_model_and_missing_credentials_reject_befor
     request["run"]["model_name"] = MODEL
 
     with TestClient(build()) as client:
-        # The default registry does not fabricate results for an unregistered fake.
+        request["run"]["model_provider"] = "unknown"
         unsupported = client.post(RUNS, json=request)
         assert unsupported.status_code == 422 and "Unsupported model provider" in unsupported.text
+        request["run"]["model_provider"] = "fake"
+        wrong_script = client.post(RUNS, json=request)
+        assert wrong_script.status_code == 422 and "Invalid model" in wrong_script.text
         request["run"]["model_provider"] = "openrouter"
         missing = client.post(RUNS, json=request)
         assert missing.status_code == 503 and "credentials" in missing.text
@@ -184,7 +221,7 @@ def test_unsupported_provider_invalid_model_and_missing_credentials_reject_befor
         omitted = {
             "submission_id": str(uuid4()),
             "scenarios": [{"key": KEYS[0], "version": "1.0.0"}],
-            "models": [{"provider": "fake", "name": MODEL}],
+            "models": [{"provider": "unknown", "name": MODEL}],
             "execution_modes": ["protected"],
             "repetitions": 1,
         }

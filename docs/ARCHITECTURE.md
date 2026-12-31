@@ -211,6 +211,8 @@ Protected vendor payments also check outstanding balances against settled paymen
 
 The frontend is a separate npm project in `frontend/`. A shared App Router workspace layout renders the sidebar, header, and main landmark. The overview and feature routes share navigation and Tailwind styles. The scenario explorer fetches an allowlisted catalog on the Next.js server and filters the returned revisions in the browser. The catalog endpoint reads the registry loaded at API startup. Provider and database credentials remain backend settings. See the [scenario explorer](SCENARIO_EXPLORER.md).
 
+The benchmark runner fetches the catalog and run options on the Next.js server. Same-origin handlers forward submission and status requests to FastAPI. The persisted run UUID identifies a refreshable status page that reads actual database checkpoints. The offline scripted model exercises the same trial lifecycle and evaluator. See the [benchmark runner](BENCHMARK_RUNNER_INTERFACE.md).
+
 | Component | Responsibility |
 | --- | --- |
 | Presentation layer | Expose scenario discovery, run configuration, comparisons, and the leaderboard. |

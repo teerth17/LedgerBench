@@ -56,13 +56,17 @@ def create_app(
             if registry is None and settings.scenario_root is not None:
                 registry = ScenarioRegistry.from_directory(settings.scenario_root)
             application.state.scenario_registry = registry
+            providers = provider_registry
+            if providers is None and not legacy_factories:
+                providers = ModelProviderRegistry.default()
+            application.state.model_provider_registry = providers
             if registry is not None:
                 worker = BackgroundRunExecutor(
                     sessions,
                     registry,
                     (adapter_factory or OpenRouterModelAdapter) if legacy_factories else None,
                     suite_adapters=suite_adapter_factory,
-                    providers=provider_registry,
+                    providers=providers,
                 )
             application.state.background_runs = worker
             yield
