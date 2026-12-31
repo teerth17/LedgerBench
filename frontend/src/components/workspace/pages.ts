@@ -4,7 +4,7 @@ export const workspacePages = {
     href: "/scenarios",
     title: "Scenarios",
     feature: "Scenario catalog",
-    description: "Browse scenario versions, objectives, and evaluation criteria.",
+    description: "Browse scenario revisions and expected outcomes.",
   },
   benchmarks: {
     href: "/benchmarks",

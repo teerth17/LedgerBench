@@ -1,9 +1,10 @@
-import type { Metadata } from "next";
-import { workspacePages } from "../../../components/workspace/pages";
-import { SectionPlaceholder } from "../../../components/workspace/section-placeholder";
+import { connection } from "next/server";
+import { CatalogUnavailable } from "../../../components/scenarios/catalog-unavailable";
+import { loadCatalog } from "../../../components/scenarios/load-catalog";
+import { ScenarioExplorer } from "../../../components/scenarios/scenario-explorer";
 
-export const metadata: Metadata = { title: workspacePages.scenarios.title };
-
-export default function ScenariosPage() {
-  return <SectionPlaceholder section={workspacePages.scenarios} />;
+export default async function ScenariosPage() {
+  await connection();
+  const scenarios = await loadCatalog();
+  return scenarios === null ? <CatalogUnavailable /> : <ScenarioExplorer scenarios={scenarios} />;
 }

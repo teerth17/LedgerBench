@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 7 and Subphase 8.1 (Frontend initialization) are complete. Subphase 8.2 (Application layout) is in progress. Licensing is pending confirmation.
+Phases 1 through 7 and Subphases 8.1 and 8.2 are complete. Subphase 8.3 (Scenario explorer) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -119,7 +119,7 @@ uv resolves dependencies, synchronizes the environment, and installs the backend
 
 ### Run the frontend locally
 
-The frontend uses Next.js App Router, TypeScript, Tailwind CSS, and ESLint. The workspace runs independently of the API and needs no environment variables. Keep provider and database credentials in backend settings.
+The frontend uses Next.js App Router, TypeScript, Tailwind CSS, and ESLint. Keep provider and database credentials in backend settings.
 
 From the repository root, use Node.js 24 and npm to install from `frontend/package-lock.json` and open the development page at [http://localhost:3000](http://localhost:3000).
 
@@ -129,7 +129,7 @@ npm ci
 npm run dev
 ```
 
-The root redirects to `/overview`. Use the sidebar or the mobile Menu to open `/scenarios`, `/benchmarks`, `/replays`, `/comparisons`, and `/leaderboard`. Each feature section shows a planned-state placeholder.
+The root redirects to `/overview`. Open `/scenarios` from the sidebar or mobile menu to browse revisions, filter the catalog, and inspect expected outcomes. The explorer needs a running API with a configured scenario directory. See the [scenario explorer startup and fixture instructions](docs/SCENARIO_EXPLORER.md).
 
 From `frontend/`, run lint and type checks independently of the production build.
 
