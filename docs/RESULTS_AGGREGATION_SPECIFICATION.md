@@ -8,6 +8,8 @@ Each group uses the planned scenario key and version, provider, model, and execu
 
 A group is comparable when its recorded trials agree on the pinned scenario source and content fingerprints, catalog fingerprint, and model adapter version, and match the plan's generation settings, seed schedule, limits, and approval thresholds. Members with conflicting configurations leave the group marked `inconsistent` and its outcome metrics unavailable. A group with no members has unavailable configuration. Fingerprints and adapter version are exposed to callers for comparisons.
 
+The [financial comparison dashboard](FINANCIAL_COMPARISON_DASHBOARD.md) uses this contract and individual suite trial records to validate a selected pair.
+
 | Count | Denominator or meaning |
 | --- | --- |
 | Total, recorded, missing | Total is the planned matrix size. Missing is total minus recorded. |

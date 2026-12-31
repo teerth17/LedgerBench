@@ -215,6 +215,8 @@ The benchmark runner fetches the catalog and run options on the Next.js server. 
 
 The replay viewer reads ordered trace events, linked postings, and recorded evaluation through a same-origin GET relay. FastAPI takes a read-only PostgreSQL snapshot for each page and resolves postings through run-scoped payment and refund references. Cash movement comes from committed journal lines, while realized loss and exposure come from the persisted evaluator result. See the [replay viewer](REPLAY_VIEWER.md).
 
+The comparison dashboard reads suite aggregates and per-trial evidence through the existing API on the Next.js server. It applies compatibility checks to the recorded experiment settings before showing paired financial charts or a realized-loss delta. It keeps missing scores unavailable and links recorded executions to replay. See the [financial comparison dashboard](FINANCIAL_COMPARISON_DASHBOARD.md).
+
 | Component | Responsibility |
 | --- | --- |
 | Presentation layer | Expose scenario discovery, run configuration, comparisons, and the leaderboard. |

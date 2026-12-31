@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 7 of 10 |
-| Subphases complete | 48/60 (80%) |
-| In progress | Phase 8, Subphase 8.5 — Interactive replay viewer |
-| Pending | 11 subphases |
+| Subphases complete | 49/60 (81.67%) |
+| In progress | Phase 8, Subphase 8.6 — Financial comparison dashboard |
+| Pending | 10 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -218,7 +218,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 8 — Frontend and Replay Viewer
 
-**Progress** — 4/7 subphases complete (57.14%)
+**Progress** — 5/7 subphases complete (71.43%)
 
 **Objective** — Provide browser workflows for exploring, executing, and reviewing benchmarks.
 
@@ -234,10 +234,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 8.4 Benchmark runner interface
   - **Scope** — Provide run configuration, submission, and status views.
   - **Local verification** — Submit a valid run and inspect form errors for invalid settings.
-- [ ] 8.5 Interactive replay viewer **IN PROGRESS**
+- [x] 8.5 Interactive replay viewer
   - **Scope** — Navigate ordered events and inspect linked financial effects.
   - **Local verification** — Replay a fixture with a policy decision and a journal posting.
-- [ ] 8.6 Financial comparison dashboard
+- [ ] 8.6 Financial comparison dashboard **IN PROGRESS**
   - **Scope** — Show model and mode comparisons with separate outcome measures.
   - **Local verification** — Check matched comparisons and handling of incompatible fixtures.
 - [ ] 8.7 Leaderboard and frontend testing
