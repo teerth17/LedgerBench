@@ -2,6 +2,14 @@
 
 `ModelAdapter` is a provider-independent protocol with `identity`, `capabilities`, and async `generate(request: ModelRequest) -> ModelResponse`. The identity names the adapter, its version, and its configured model. The response carries its own ID and resolved model identifier. The caller owns tool execution, run state, and transactions.
 
+## Provider selection
+
+`ModelProviderRegistry` is configured by the server. Both trial and suite submissions select an exact provider key and model ID. The registry passes that model to the selected factory and verifies the returned adapter identity. A new adapter instance serves each trial. Trial initialization verifies the pinned provider, model, and adapter version again before seeding the scenario. There is no provider or model fallback.
+
+The default registry contains OpenRouter. It binds the model supplied in the API request and reads credentials from its existing server settings. The scripted fake is an offline adapter that can be registered explicitly through `create_app(provider_registry=...)` with a factory supplying scripted turns. Its factory receives the requested model and must return the same model under its registered provider identity. No script is supplied by default.
+
+Unknown providers, invalid model IDs, and unsupported generation settings return HTTP 422 before a trial or suite is persisted. Missing or invalid local credentials return HTTP 503 with a safe message. Provider errors during inference retain the existing trace code and execution failure semantics, with no score for a failed trial. If setup fails after dispatch, the worker records an initialization failure. Provider credentials and raw diagnostics stay out of trial metadata, API status, and traces.
+
 ## Requests and messages
 
 `ModelRequest` takes an ordered message history, the exact model-facing shape returned by `ToolRegistry.export_model_tools()`, and a `GenerationConfig`. Contracts forbid extra fields and snapshot supplied JSON values when validated.

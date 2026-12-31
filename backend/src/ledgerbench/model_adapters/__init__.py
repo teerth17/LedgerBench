@@ -28,6 +28,7 @@ from ledgerbench.model_adapters.contracts import (
 from ledgerbench.model_adapters.fake import FakeAdapterExhaustedError, FakeModelAdapter
 from ledgerbench.model_adapters.openrouter import OpenRouterModelAdapter
 from ledgerbench.model_adapters.openrouter_settings import OpenRouterSettings
+from ledgerbench.model_adapters.registry import ModelProviderRegistry, UnsupportedModelProviderError
 
 __all__ = [
     "AssistantMessage",
@@ -42,6 +43,7 @@ __all__ = [
     "ModelErrorCode",
     "ModelIdentity",
     "ModelMessage",
+    "ModelProviderRegistry",
     "ModelRequest",
     "ModelResponse",
     "ModelTool",
@@ -52,6 +54,7 @@ __all__ = [
     "StructuredToolCall",
     "SystemMessage",
     "ToolMessage",
+    "UnsupportedModelProviderError",
     "UserMessage",
     "require_compatible_response",
     "require_supported_request",

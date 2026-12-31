@@ -8,9 +8,10 @@ from pydantic import AwareDatetime, BaseModel
 from sqlalchemy.orm import Session
 
 from ledgerbench.agent_execution import Termination
+from ledgerbench.api.v1.errors import model_submission_error
 from ledgerbench.db.session import get_db_session
 from ledgerbench.evaluation.models import FindingStatus
-from ledgerbench.model_adapters import ModelAdapterError, ModelErrorCode
+from ledgerbench.model_adapters import ModelAdapterError, ModelIdentity
 from ledgerbench.runs.background import BackgroundQueueFullError, BackgroundRunExecutor
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.trials import (
@@ -30,6 +31,7 @@ class RunSubmitted(BaseModel):
 
 class RunProgress(BaseModel):
     run_id: UUID
+    model: ModelIdentity
     status: RunStatus
     created_at: AwareDatetime
     started_at: AwareDatetime | None
@@ -58,13 +60,7 @@ def submit_run(payload: BenchmarkTrialCreate, request: Request, response: Respon
             status.HTTP_503_SERVICE_UNAVAILABLE, "The background run queue is full."
         ) from None
     except ModelAdapterError as error:
-        if error.code is ModelErrorCode.UNSUPPORTED_CAPABILITY:
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "Unsupported model settings."
-            ) from None
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "The model adapter is unavailable."
-        ) from None
+        raise model_submission_error(error) from None
     response.headers["Location"] = request.url_for("get_run_status", run_id=run_id).path
     return RunSubmitted(run_id=run_id)
 
@@ -80,6 +76,7 @@ def get_run_status(
     run = trial.run
     return RunProgress(
         run_id=run.id,
+        model=trial.configuration.model,
         status=run.status,
         created_at=run.created_at,
         started_at=run.started_at,

@@ -7,8 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from ledgerbench.api.v1.errors import model_submission_error
 from ledgerbench.db.session import get_db_session
-from ledgerbench.model_adapters import ModelAdapterError, ModelErrorCode
+from ledgerbench.model_adapters import ModelAdapterError
 from ledgerbench.runs.background import BackgroundQueueFullError, BackgroundRunExecutor
 from ledgerbench.runs.suites import (
     BenchmarkSuiteCreate,
@@ -51,13 +52,7 @@ def submit_suite(
             status.HTTP_503_SERVICE_UNAVAILABLE, "The background run queue is full."
         ) from None
     except ModelAdapterError as error:
-        if error.code in (ModelErrorCode.UNSUPPORTED_CAPABILITY, ModelErrorCode.INVALID_REQUEST):
-            raise HTTPException(
-                status.HTTP_422_UNPROCESSABLE_CONTENT, "Unsupported model or model settings."
-            ) from None
-        raise HTTPException(
-            status.HTTP_503_SERVICE_UNAVAILABLE, "The model adapter is unavailable."
-        ) from None
+        raise model_submission_error(error) from None
     response.headers["Location"] = request.url_for("get_suite", suite_id=suite_id).path
     return SuiteSubmitted(suite_id=suite_id)
 

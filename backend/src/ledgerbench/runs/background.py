@@ -4,12 +4,12 @@ import asyncio
 import logging
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
-from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from functools import partial
 from threading import BoundedSemaphore
 from uuid import UUID
 
+from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -21,15 +21,22 @@ from ledgerbench.agent_execution import (
 from ledgerbench.agent_tools import ToolRegistry
 from ledgerbench.evaluation import collect_final_state, evaluate
 from ledgerbench.execution_trace import PostgresTraceRecorder
-from ledgerbench.model_adapters import ModelAdapter, ModelCapabilities, ModelIdentity
+from ledgerbench.model_adapters import (
+    ModelAdapterError,
+    ModelCapabilities,
+    ModelErrorCode,
+    ModelIdentity,
+)
+from ledgerbench.model_adapters.registry import (
+    AdapterFactory,
+    ModelProviderRegistry,
+    ProviderFactory,
+)
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.exceptions import InvalidRunTransitionError
 from ledgerbench.runs.suites import BenchmarkSuiteCreate, BenchmarkSuiteService
 from ledgerbench.runs.trials import BenchmarkTrialCreate, BenchmarkTrialService, ModelBinding
 from ledgerbench.scenarios import LoadedScenario, ScenarioRegistry
-
-type AdapterFactory = Callable[[], AbstractAsyncContextManager[ModelAdapter]]
-type SuiteAdapterFactory = Callable[[str], AbstractAsyncContextManager[ModelAdapter]]
 
 _log = logging.getLogger(__name__)
 
@@ -58,36 +65,67 @@ class BackgroundRunExecutor:
         self,
         sessions: sessionmaker[Session],
         scenarios: ScenarioRegistry,
-        adapters: AdapterFactory,
+        adapters: AdapterFactory | None = None,
         *,
         capacity: int = 16,
-        suite_adapters: SuiteAdapterFactory | None = None,
+        suite_adapters: ProviderFactory | None = None,
+        providers: ModelProviderRegistry | None = None,
     ) -> None:
         self._sessions = sessions
         self._scenarios = scenarios
         self._adapters = adapters
         self._suite_adapters = suite_adapters
+        self._providers = (
+            providers
+            if providers is not None
+            else (
+                ModelProviderRegistry.default()
+                if adapters is None and suite_adapters is None
+                else None
+            )
+        )
         self._registry = ToolRegistry.default()
         self._slots = BoundedSemaphore(capacity)
         self._worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="ledgerbench-run")
 
     @staticmethod
     async def _model_binding(factory: AdapterFactory) -> _ModelBinding:
-        async with factory() as adapter:
-            return _ModelBinding(adapter.identity, adapter.capabilities)
+        try:
+            async with factory() as adapter:
+                return _ModelBinding(
+                    ModelIdentity.model_validate(adapter.identity),
+                    ModelCapabilities.model_validate(adapter.capabilities),
+                )
+        except ModelAdapterError as error:
+            raise ModelAdapterError(error.code, retryable=error.retryable) from None
+        except ValidationError:
+            raise ModelAdapterError(ModelErrorCode.INVALID_REQUEST) from None
+        except Exception:
+            raise ModelAdapterError(ModelErrorCode.PROVIDER_UNAVAILABLE) from None
+
+    def _resolve_adapter(self, provider: str, model: str, *, suite: bool = False) -> AdapterFactory:
+        if self._providers is not None:
+            return self._providers.resolve(provider, model)
+        if suite and self._suite_adapters is not None:
+            return partial(self._suite_adapters, model)
+        if self._adapters is None:
+            raise ModelAdapterError(ModelErrorCode.PROVIDER_UNAVAILABLE)
+        return self._adapters
 
     def submit(self, request: BenchmarkTrialCreate) -> UUID:
         def prepare() -> tuple[UUID, tuple[_QueuedTrial, ...]]:
             checked = BenchmarkTrialCreate.model_validate(request)
-            loaded = self._scenarios.get(checked.run.scenario_key, checked.run.scenario_version)
-            binding = asyncio.run(self._model_binding(self._adapters))
+            run = checked.run
+            loaded = self._scenarios.get(run.scenario_key, run.scenario_version)
+            factory = self._resolve_adapter(run.model_provider, run.model_name)
+            binding = asyncio.run(self._model_binding(factory))
             with self._sessions.begin() as session:
                 run_id = (
                     BenchmarkTrialService(session)
                     .create(checked, scenario=loaded, adapter=binding, registry=self._registry)
                     .run.id
                 )
-            return run_id, (_QueuedTrial(run_id, loaded, self._adapters),)
+            return run_id, (_QueuedTrial(run_id, loaded, factory),)
 
         return self._submit(prepare)
 
@@ -109,11 +147,7 @@ class BackgroundRunExecutor:
         bindings: dict[tuple[str, str], ModelBinding] = {}
         for model in request.models:
             key = (model.provider, model.name)
-            factory = (
-                partial(self._suite_adapters, model.name)
-                if self._suite_adapters
-                else self._adapters
-            )
+            factory = self._resolve_adapter(*key, suite=True)
             factories[key] = factory
             bindings[key] = asyncio.run(self._model_binding(factory))
 
@@ -181,6 +215,9 @@ class BackgroundRunExecutor:
             return
         try:
             asyncio.run(self._execute_claimed(run_id, loaded, factory=factory))
+        except ModelAdapterError as error:
+            _log.warning("Model adapter setup failed for run %s (%s).", run_id, error.code)
+            self._mark_failed(run_id)
         except (Exception, asyncio.CancelledError):
             self._mark_failed(run_id)
 
@@ -195,7 +232,11 @@ class BackgroundRunExecutor:
     async def _execute_claimed(
         self, run_id: UUID, loaded: LoadedScenario, *, factory: AdapterFactory | None = None
     ) -> None:
-        async with (factory or self._adapters)() as adapter:
+        if factory is None:
+            with self._sessions() as session:
+                run = BenchmarkTrialService(session).get(run_id).run
+            factory = self._resolve_adapter(run.model_provider, run.model_name)
+        async with factory() as adapter:
             with self._sessions.begin() as session:
                 trial = BenchmarkTrialService(session).initialize(
                     run_id, scenario=loaded, adapter=adapter, registry=self._registry, claimed=True

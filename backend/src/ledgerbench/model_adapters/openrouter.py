@@ -93,7 +93,7 @@ class OpenRouterModelAdapter:
 
     @classmethod
     def for_model(cls, model: str) -> Self:
-        """Bind the existing provider to an explicit suite model."""
+        """Bind the existing provider to the explicitly requested model."""
         return cls(cls._load_settings(model))
 
     @staticmethod
@@ -106,7 +106,7 @@ class OpenRouterModelAdapter:
             )
         raise ModelAdapterError(
             ModelErrorCode.AUTHENTICATION if has_key_error else ModelErrorCode.INVALID_REQUEST
-        )
+        ) from None
 
     @property
     def identity(self) -> ModelIdentity:
