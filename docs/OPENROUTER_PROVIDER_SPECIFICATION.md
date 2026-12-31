@@ -4,12 +4,12 @@
 
 ## Configuration and client ownership
 
-Select the adapter by constructing `OpenRouterModelAdapter()` or providing typed `OpenRouterSettings`. Settings load from the repository root `.env` or process environment, with process values taking precedence. The offline fake and other application workflows do not load these settings.
+Select the adapter by constructing `OpenRouterModelAdapter()` or providing typed `OpenRouterSettings`. The benchmark API uses `OpenRouterModelAdapter.for_model(model)` to bind the explicitly submitted model. Settings load from the repository root `.env` or process environment, with process values taking precedence. The offline fake and other application workflows do not load these settings.
 
 | Variable | Required when selected | Purpose |
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | Yes | OpenRouter bearer credential |
-| `OPENROUTER_MODEL` | Yes | One concrete `author/model` ID, optionally ending in `:free` |
+| `OPENROUTER_MODEL` | For default adapter construction | One concrete `author/model` ID, optionally ending in `:free`. Run and suite API requests supply this ID explicitly. |
 | `OPENROUTER_TIMEOUT_SECONDS` | No | Total request ceiling in seconds, default 30 |
 | `OPENROUTER_MAX_OUTPUT_TOKENS` | No | Default response token limit, 512 |
 

@@ -1,8 +1,8 @@
 # Background execution
 
-The local API accepts one managed trial per HTTP submission. Set `LEDGERBENCH_SCENARIO_ROOT` to the absolute path of the repository's `scenarios` directory before starting the API. The default adapter uses the existing server-side `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` settings. The requested provider and model must match that adapter. The API is intended for a trusted local operator.
+The local API accepts one managed trial per HTTP submission. Set `LEDGERBENCH_SCENARIO_ROOT` to the absolute path of the repository's `scenarios` directory before starting the API. The server resolves the exact provider and model named in the request from its configured registry. OpenRouter is registered by default and uses the server-side `OPENROUTER_API_KEY`. The API is intended for a trusted local operator. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md#provider-selection).
 
-Send `POST /api/v1/runs` with an exact scenario version and the model and mode to run. For example, replace `<configured model>` with the value of `OPENROUTER_MODEL`.
+Send `POST /api/v1/runs` with an exact scenario version and the provider, model, and mode to run. For example, replace `<configured model>` with a concrete OpenRouter model ID.
 
 ```json
 {

@@ -16,7 +16,12 @@ from ledgerbench.core.config import (
 from ledgerbench.db.engine import create_database_engine
 from ledgerbench.db.session import create_session_factory
 from ledgerbench.model_adapters import OpenRouterModelAdapter
-from ledgerbench.runs.background import AdapterFactory, BackgroundRunExecutor, SuiteAdapterFactory
+from ledgerbench.model_adapters.registry import (
+    AdapterFactory,
+    ModelProviderRegistry,
+    ProviderFactory,
+)
+from ledgerbench.runs.background import BackgroundRunExecutor
 from ledgerbench.scenarios import ScenarioRegistry
 
 
@@ -26,11 +31,15 @@ def create_app(
     database_settings: DatabaseSettings | None = None,
     scenario_registry: ScenarioRegistry | None = None,
     adapter_factory: AdapterFactory | None = None,
-    suite_adapter_factory: SuiteAdapterFactory | None = None,
+    suite_adapter_factory: ProviderFactory | None = None,
+    provider_registry: ModelProviderRegistry | None = None,
 ) -> FastAPI:
     """Create the application with its resolved configuration."""
     if settings is None:
         settings = get_settings()
+    legacy_factories = adapter_factory is not None or suite_adapter_factory is not None
+    if provider_registry is not None and legacy_factories:
+        raise ValueError("Configure a provider registry or adapter factories, not both.")
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
@@ -47,14 +56,12 @@ def create_app(
             if registry is None and settings.scenario_root is not None:
                 registry = ScenarioRegistry.from_directory(settings.scenario_root)
             if registry is not None:
-                suite_adapters = suite_adapter_factory
-                if suite_adapters is None and adapter_factory is None:
-                    suite_adapters = OpenRouterModelAdapter.for_model
                 worker = BackgroundRunExecutor(
                     sessions,
                     registry,
-                    adapter_factory or OpenRouterModelAdapter,
-                    suite_adapters=suite_adapters,
+                    (adapter_factory or OpenRouterModelAdapter) if legacy_factories else None,
+                    suite_adapters=suite_adapter_factory,
+                    providers=provider_registry,
                 )
             application.state.background_runs = worker
             yield

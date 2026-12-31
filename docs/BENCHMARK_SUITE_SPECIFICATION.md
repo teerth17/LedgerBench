@@ -13,7 +13,7 @@ Submit a suite to `POST /api/v1/suites` on the configured local API. Supply a cl
 }
 ```
 
-Replace the example model ID with the concrete OpenRouter model you intend to run. Suites use the existing server-side OpenRouter credentials. The suite names its models explicitly, with the same adapter and routing rules as individual runs. Multiple provider selection remains deferred.
+Replace the example model ID with the concrete OpenRouter model you intend to run. Each entry names an exact provider and model, and a suite may mix providers registered on the server. Model names can overlap across providers. The registry validates every selection before storing the suite. One invalid selection rejects the submission atomically. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md#provider-selection).
 
 The matrix has at most 32 trials. Each axis must be nonempty and unique. The order is scenario, model, mode, then repetition. Configuration version `1.0` assigns `generation.seed + repetition - 1` with one-based repetition numbers and a default base of zero. Every scenario, model and mode in the same repetition receives the same seed. Per-trial configuration records the exact source and content digests, the adapter version and catalog digest, the generation settings, execution mode, limits and approval thresholds. Every trial initializes fresh business state through the existing scenario initializer. A seed provides matched inputs. Reproducibility of model output depends on the adapter and provider.
 

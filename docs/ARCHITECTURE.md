@@ -23,6 +23,8 @@ The API commits a submitted trial before handing it to a process-local worker. T
 
 A suite submission commits the configuration and every ordered trial together. The client submission UUID prevents duplicate suite creation, and each trial retains its own run UUID, seed, fingerprints, model identity, mode, trace, and outcome. The existing worker executes the trials sequentially. Suite progress reports lifecycle counts and individual outcomes. See the [benchmark suite specification](BENCHMARK_SUITE_SPECIFICATION.md).
 
+The server's provider registry resolves exact provider and model pairs for single runs and suite members. Submission and initialization verify the selected adapter identity. Credentials stay with the selected adapter, while the existing trial record stores its provider, model, and version. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md#provider-selection).
+
 ## Implemented chart of accounts
 
 The chart classifies the accounts available to a simulated business run. Each account has a UUID, a required run UUID, a code unique within that run, a name, a type, a normal balance, a currency, and optional description. The five types are asset, liability, equity, revenue, and expense. Assets and expenses have a debit normal balance. Liabilities, equity, and revenue have a credit normal balance. The database enforces these combinations and USD currency.

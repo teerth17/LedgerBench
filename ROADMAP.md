@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 6 of 10 |
-| Subphases complete | 41/60 (68.33%) |
-| In progress | Phase 7, Subphase 7.3 — Benchmark suites |
-| Pending | 18 subphases |
+| Subphases complete | 42/60 (70%) |
+| In progress | Phase 7, Subphase 7.4 — Multiple model providers |
+| Pending | 17 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -194,7 +194,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 7 — Benchmark Execution Platform
 
-**Progress** — 2/5 subphases complete (40%)
+**Progress** — 3/5 subphases complete (60%)
 
 **Objective** — Manage trials and suites and aggregate comparable outcomes.
 
@@ -204,10 +204,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 7.2 Background execution
   - **Scope** — Execute submitted runs outside the request lifecycle.
   - **Local verification** — Submit a run and observe progress and failure handling.
-- [ ] 7.3 Benchmark suites **IN PROGRESS**
+- [x] 7.3 Benchmark suites
   - **Scope** — Define reusable sets of scenarios and trial settings.
   - **Local verification** — Execute a small suite and verify how trials map to scenarios.
-- [ ] 7.4 Multiple model providers
+- [ ] 7.4 Multiple model providers **IN PROGRESS**
   - **Scope** — Enable provider selection across supported model adapters.
   - **Local verification** — Run adapter contract checks for each provider and verify configuration selection.
 - [ ] 7.5 Results aggregation
