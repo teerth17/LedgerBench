@@ -55,6 +55,7 @@ def create_app(
             registry = scenario_registry
             if registry is None and settings.scenario_root is not None:
                 registry = ScenarioRegistry.from_directory(settings.scenario_root)
+            application.state.scenario_registry = registry
             if registry is not None:
                 worker = BackgroundRunExecutor(
                     sessions,

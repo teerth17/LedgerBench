@@ -209,7 +209,7 @@ Protected vendor payments also check outstanding balances against settled paymen
 
 ## Planned system architecture
 
-The frontend is a separate npm project in `frontend/`. A shared App Router workspace layout renders the sidebar, header, and main landmark. The overview and five feature routes share one navigation definition. Only navigation needs client interactivity for active links and mobile focus behavior. Tailwind styles load through the root layout. Provider and database credentials remain backend settings.
+The frontend is a separate npm project in `frontend/`. A shared App Router workspace layout renders the sidebar, header, and main landmark. The overview and feature routes share navigation and Tailwind styles. The scenario explorer fetches an allowlisted catalog on the Next.js server and filters the returned revisions in the browser. The catalog endpoint reads the registry loaded at API startup. Provider and database credentials remain backend settings. See the [scenario explorer](SCENARIO_EXPLORER.md).
 
 | Component | Responsibility |
 | --- | --- |
