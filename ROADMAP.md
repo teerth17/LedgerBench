@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 7 of 10 |
-| Subphases complete | 46/60 (76.67%) |
-| In progress | Phase 8, Subphase 8.3 — Scenario explorer |
-| Pending | 13 subphases |
+| Subphases complete | 47/60 (78.33%) |
+| In progress | Phase 8, Subphase 8.4 — Benchmark runner interface |
+| Pending | 12 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -218,7 +218,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 8 — Frontend and Replay Viewer
 
-**Progress** — 2/7 subphases complete (28.57%)
+**Progress** — 3/7 subphases complete (42.86%)
 
 **Objective** — Provide browser workflows for exploring, executing, and reviewing benchmarks.
 
@@ -228,10 +228,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 8.2 Application layout
   - **Scope** — Create shared navigation and the application shell.
   - **Local verification** — Open the main routes and verify keyboard navigation.
-- [ ] 8.3 Scenario explorer **IN PROGRESS**
+- [x] 8.3 Scenario explorer
   - **Scope** — Show scenario descriptions, revisions, and expectations.
   - **Local verification** — Browse and filter populated and empty fixture catalogs.
-- [ ] 8.4 Benchmark runner interface
+- [ ] 8.4 Benchmark runner interface **IN PROGRESS**
   - **Scope** — Provide run configuration, submission, and status views.
   - **Local verification** — Submit a valid run and inspect form errors for invalid settings.
 - [ ] 8.5 Interactive replay viewer

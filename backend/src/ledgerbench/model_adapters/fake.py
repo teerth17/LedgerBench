@@ -1,7 +1,8 @@
 """An offline adapter for deterministic model-turn tests."""
 
 import asyncio
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Final
 
@@ -20,7 +21,8 @@ from ledgerbench.model_adapters.contracts import (
     ModelResponse,
 )
 
-_IDENTITY = ModelIdentity(adapter="fake", adapter_version="1.0", model="scripted")
+OFFLINE_SMOKE_MODEL = "scripted"
+_IDENTITY = ModelIdentity(adapter="fake", adapter_version="1.0", model=OFFLINE_SMOKE_MODEL)
 _CAPABILITIES = ModelCapabilities(
     tool_calls=True, multiple_tool_calls=True, temperature=True, max_output_tokens=True, seed=True
 )
@@ -92,3 +94,17 @@ class FakeModelAdapter:
         response = ModelResponse.model_validate_json(step)
         require_compatible_response(snapshot, response, self.capabilities)
         return response
+
+
+@asynccontextmanager
+async def offline_smoke_adapter(model: str) -> AsyncIterator[FakeModelAdapter]:
+    """Run a deterministic no-action trial through the usual evaluator."""
+    if model != OFFLINE_SMOKE_MODEL:
+        raise ModelAdapterError(ModelErrorCode.INVALID_REQUEST)
+    yield FakeModelAdapter(
+        (
+            ModelResponse(
+                response_id="offline-smoke-stop", resolved_model=model, finish_reason="stop"
+            ),
+        )
+    )

@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 7 and Subphases 8.1 and 8.2 are complete. Subphase 8.3 (Scenario explorer) is in progress. Licensing is pending confirmation.
+Phases 1 through 7 and Subphases 8.1 through 8.3 are complete. Subphase 8.4 (Benchmark Runner Interface) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -130,6 +130,8 @@ npm run dev
 ```
 
 The root redirects to `/overview`. Open `/scenarios` from the sidebar or mobile menu to browse revisions, filter the catalog, and inspect expected outcomes. The explorer needs a running API with a configured scenario directory. See the [scenario explorer startup and fixture instructions](docs/SCENARIO_EXPLORER.md).
+
+Open `/benchmarks` to submit one run and follow its persisted status. The runner needs the API, the configured scenario directory, and migrated PostgreSQL. Its default scripted fake runs offline without business actions. See the [benchmark runner startup and verification instructions](docs/BENCHMARK_RUNNER_INTERFACE.md).
 
 From `frontend/`, run lint and type checks independently of the production build.
 
