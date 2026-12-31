@@ -209,7 +209,7 @@ Protected vendor payments also check outstanding balances against settled paymen
 
 ## Planned system architecture
 
-The frontend is a separate npm project in `frontend/`. The Next.js App Router serves the static LedgerBench root page from `frontend/src/app/`. Tailwind styles load through the root layout. Provider and database credentials remain backend settings.
+The frontend is a separate npm project in `frontend/`. A shared App Router workspace layout renders the sidebar, header, and main landmark. The overview and five feature routes share one navigation definition. Only navigation needs client interactivity for active links and mobile focus behavior. Tailwind styles load through the root layout. Provider and database credentials remain backend settings.
 
 | Component | Responsibility |
 | --- | --- |
