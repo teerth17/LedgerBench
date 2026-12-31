@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 7 and Subphases 8.1 through 8.4 are complete. Subphase 8.5 (Interactive Replay Viewer) is in progress. Licensing is pending confirmation.
+Phases 1 through 7 and Subphases 8.1 through 8.5 are complete. Subphase 8.6 (Financial Comparison Dashboard) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -134,6 +134,8 @@ The root redirects to `/overview`. Open `/scenarios` from the sidebar or mobile 
 Open `/benchmarks` to submit one run and follow its persisted status. The runner needs the API, the configured scenario directory, and migrated PostgreSQL. Its default scripted fake runs offline without business actions. See the [benchmark runner startup and verification instructions](docs/BENCHMARK_RUNNER_INTERFACE.md).
 
 Open `/replays` with a run ID or select **Open replay** from the run status page. The viewer reads the trace sequence, policy decisions, and linked committed journal lines. See the [replay contract and offline fixture](docs/REPLAY_VIEWER.md).
+
+Open `/comparisons` with one or two benchmark suite IDs. Select groups to compare models or protection modes. The dashboard reads stored suite metrics and links individual trials to replay. See the [matching rules and offline fixtures](docs/FINANCIAL_COMPARISON_DASHBOARD.md).
 
 From `frontend/`, run lint and type checks independently of the production build.
 
