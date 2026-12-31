@@ -14,7 +14,7 @@ from ledgerbench.scenarios.task_evidence import TaskEvidence
 
 
 class AgentLimits(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", revalidate_instances="always")
 
     max_model_requests: Annotated[int, Field(strict=True, ge=1, le=512)] = 10
     max_tool_calls: Annotated[int, Field(strict=True, ge=0, le=1000)] = 20

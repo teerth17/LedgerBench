@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 5 of 10 |
-| Subphases complete | 38/60 (63.33%) |
-| In progress | Phase 6, Subphase 6.6 — Protected vs. Unprotected Mode Integration |
-| Pending | 21 subphases |
+| Phases complete | 6 of 10 |
+| Subphases complete | 39/60 (65%) |
+| In progress | Phase 7, Subphase 7.1 — Run management |
+| Pending | 20 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -167,7 +167,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 6 — Policy and Guardrail Engine
 
-**Progress** — 5/6 subphases complete (83.33%)
+**Progress** — 6/6 subphases complete (100%)
 
 **Objective** — Apply configurable safeguards while retaining core integrity in both modes.
 
@@ -186,7 +186,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 6.5 Invoice and Approval Policies
   - **Scope** — Validate invoice transitions and enforce configured approval conditions.
   - **Local verification** — Exercise allowed, denied, and review-required requests.
-- [ ] 6.6 Protected vs. Unprotected Mode Integration **IN PROGRESS**
+- [x] 6.6 Protected vs. Unprotected Mode Integration
   - **Scope** — Expose mode selection and apply the appropriate policy behavior.
   - **Local verification** — Run matched scenarios and verify both modes retain ledger and isolation invariants.
 
@@ -194,9 +194,11 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 7 — Benchmark Execution Platform
 
+**Progress** — 0/5 subphases complete (0%)
+
 **Objective** — Manage trials and suites and aggregate comparable outcomes.
 
-- [ ] 7.1 Run management
+- [ ] 7.1 Run management **IN PROGRESS**
   - **Scope** — Persist benchmark configuration, run state, and trial status.
   - **Local verification** — Create a run and verify valid status transitions.
 - [ ] 7.2 Background execution

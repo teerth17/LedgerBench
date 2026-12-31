@@ -4,7 +4,7 @@ LedgerBench is planned as a modular monolith using Ports and Adapters. Domain se
 
 ## Implemented benchmark run persistence
 
-Each benchmark execution gets a new `BenchmarkRun` UUID. Identical scenario and model identifiers can recur across independent runs. The identifiers are strings in this subphase, and the run record owns its own execution mode, lifecycle status, and UTC timestamps.
+Each benchmark execution gets a new `BenchmarkRun` UUID. Identical configurations can recur across independent runs. The run record owns the scenario and model identifiers, execution mode, lifecycle status, and UTC timestamps. A managed run also has one `benchmark_trials` row, which pins the scenario and catalog fingerprints, model adapter version, generation settings and optional seed, execution limits, and approval thresholds. Trial status comes from the run row.
 
 | Current state | Allowed next states |
 | --- | --- |
@@ -17,7 +17,7 @@ Completed, failed, cancelled, and timed-out runs are terminal. Initialization re
 
 The service validates states while the repository holds a PostgreSQL `SELECT FOR UPDATE` lock on the target row. The locked query refreshes any existing ORM instance before the service evaluates the transition. The caller owns the transaction. Repository operations flush writes, and the caller commits or rolls back to release the lock. Operations on separate runs can proceed independently.
 
-Every future financial record must belong to a run. Future run-owned tables will include a run UUID that references `benchmark_runs.id`. Relationships between run-owned records will include the run UUID on both sides of the foreign key, backed by run-scoped unique constraints. Services will require the run UUID when resolving or changing related records. This subphase implements run persistence and lifecycle isolation. Financial-record constraints enter with the ledger tables.
+The trial manager verifies the saved configuration before initializing the run. The caller commits between initialization, agent execution, and final evaluation. The manager records the execution termination and optional trace identifier under the run lock. A completed trial holds the evaluator's result, which can report a failed criterion even though the trial completed successfully. See the [run management specification](RUN_MANAGEMENT_SPECIFICATION.md).
 
 ## Implemented chart of accounts
 

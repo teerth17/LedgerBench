@@ -42,9 +42,9 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 5 and Subphases 6.1 through 6.5 are complete. Subphase 6.6 (Protected vs. Unprotected Mode Integration) is in progress. The agent gateway checks the persisted run mode on every valid call. Licensing is pending confirmation. See the [agent execution specification](docs/AGENT_EXECUTION_SPECIFICATION.md#execution-modes).
+Phases 1 through 6 are complete. Subphase 7.1 (Run management) is in progress. Licensing is pending confirmation.
 
-Queue a run with the scenario's exact key and version and an explicit model configuration. Pass its ID and a loaded scenario to `ScenarioStateInitializer(session).initialize`. Commit the caller transaction to publish the running state. See the [initializer and verification instructions](docs/SCENARIO_SPECIFICATION.md#initializing-a-queued-run).
+Use `BenchmarkTrialService` to queue a run with an exact scenario revision, model configuration, and execution mode, then record its execution and evaluation outcomes. See the [run management specification](docs/RUN_MANAGEMENT_SPECIFICATION.md).
 
 ### Chart of accounts
 

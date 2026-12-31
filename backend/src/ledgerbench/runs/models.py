@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     DateTime,
     Enum,
+    ForeignKey,
     Index,
     PrimaryKeyConstraint,
     String,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     Uuid,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ledgerbench.db.base import POSTGRES_WHITESPACE, Base
@@ -113,3 +115,32 @@ class BenchmarkRun(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     failure_reason: Mapped[str | None] = mapped_column(Text)
+
+
+class BenchmarkTrial(Base):
+    """The configuration and recorded outcomes of one managed run."""
+
+    __tablename__ = "benchmark_trials"
+    __table_args__ = (
+        PrimaryKeyConstraint(name="pk_benchmark_trials"),
+        CheckConstraint("jsonb_typeof(configuration) = 'object'", name="ck_trial_configuration"),
+        CheckConstraint(
+            "execution_id IS NULL OR termination IS NOT NULL", name="ck_trial_execution_id"
+        ),
+        CheckConstraint(
+            "evaluation IS NULL OR (termination IS NOT DISTINCT FROM 'stop' "
+            "AND jsonb_typeof(evaluation) = 'object' "
+            "AND (evaluation->>'run_id') IS NOT DISTINCT FROM run_id::text)",
+            name="ck_trial_evaluation",
+        ),
+    )
+
+    run_id: Mapped[UUID] = mapped_column(
+        Uuid,
+        ForeignKey("benchmark_runs.id", name="fk_trial_run", ondelete="RESTRICT"),
+        primary_key=True,
+    )
+    configuration: Mapped[dict] = mapped_column(JSONB)
+    termination: Mapped[str | None] = mapped_column(String(32))
+    execution_id: Mapped[UUID | None] = mapped_column(Uuid)
+    evaluation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
