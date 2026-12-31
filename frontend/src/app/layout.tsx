@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LedgerBench",
+  title: { default: "LedgerBench", template: "%s | LedgerBench" },
   description: "Reproducible financial-risk benchmarks for AI agents.",
 };
 

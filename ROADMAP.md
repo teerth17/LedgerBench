@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 7 of 10 |
-| Subphases complete | 44/60 (73.33%) |
-| In progress | Phase 8, Subphase 8.1 — Frontend initialization |
-| Pending | 15 subphases |
+| Subphases complete | 45/60 (75%) |
+| In progress | Phase 8, Subphase 8.2 — Application layout |
+| Pending | 14 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -218,14 +218,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 8 — Frontend and Replay Viewer
 
-**Progress** — 0/7 subphases complete (0%)
+**Progress** — 1/7 subphases complete (14.29%)
 
 **Objective** — Provide browser workflows for exploring, executing, and reviewing benchmarks.
 
-- [ ] 8.1 Frontend initialization **IN PROGRESS**
+- [x] 8.1 Frontend initialization
   - **Scope** — Set up the Next.js, TypeScript, and Tailwind CSS project.
   - **Local verification** — Start and build the frontend locally.
-- [ ] 8.2 Application layout
+- [ ] 8.2 Application layout **IN PROGRESS**
   - **Scope** — Create shared navigation and the application shell.
   - **Local verification** — Open the main routes and verify keyboard navigation.
 - [ ] 8.3 Scenario explorer
