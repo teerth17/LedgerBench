@@ -1,6 +1,7 @@
 """Caller-owned management of one benchmark trial and its recorded outcomes."""
 
 from dataclasses import dataclass
+from typing import Protocol
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -13,7 +14,7 @@ from ledgerbench.evaluation.models import EvaluationResult
 from ledgerbench.guardrails.approvals import ApprovalRequirements
 from ledgerbench.model_adapters import (
     GenerationConfig,
-    ModelAdapter,
+    ModelCapabilities,
     ModelIdentity,
     ModelRequest,
     SystemMessage,
@@ -75,6 +76,14 @@ class TrialBindingError(ValueError):
     """Scenario, model, catalog, or outcome does not match the trial."""
 
 
+class ModelBinding(Protocol):
+    @property
+    def identity(self) -> ModelIdentity: ...
+
+    @property
+    def capabilities(self) -> ModelCapabilities: ...
+
+
 _AFTER_EXECUTION = {
     Termination.STOP: RunStatus.EVALUATING,
     Termination.DEADLINE: RunStatus.TIMED_OUT,
@@ -87,7 +96,7 @@ def _configuration(
     settings: TrialSettings,
     run: BenchmarkRunCreate,
     scenario: LoadedScenario,
-    adapter: ModelAdapter,
+    adapter: ModelBinding,
     registry: ToolRegistry,
 ) -> TrialConfiguration:
     metadata = scenario.definition.metadata
@@ -131,7 +140,7 @@ class BenchmarkTrialService:
         request: BenchmarkTrialCreate,
         *,
         scenario: LoadedScenario,
-        adapter: ModelAdapter,
+        adapter: ModelBinding,
         registry: ToolRegistry,
     ) -> BenchmarkTrialRead:
         request = BenchmarkTrialCreate.model_validate(request)
@@ -157,16 +166,26 @@ class BenchmarkTrialService:
             raise BenchmarkTrialNotFoundError(run_id)
         return self._snapshot(row[0], row[1])
 
+    def claim(self, run_id: UUID) -> bool:
+        """Atomically claim a queued trial for background execution."""
+        run, _ = self._lock(run_id)
+        if run.status is not RunStatus.QUEUED:
+            return False
+        self._runs.transition(run_id, RunStatus.INITIALIZING)
+        return True
+
     def initialize(
         self,
         run_id: UUID,
         *,
         scenario: LoadedScenario,
-        adapter: ModelAdapter,
+        adapter: ModelBinding,
         registry: ToolRegistry,
+        claimed: bool = False,
     ) -> InitializedTrial:
         run, trial = self._lock(run_id)
-        self._require_status(run, RunStatus.QUEUED, RunStatus.INITIALIZING)
+        expected = RunStatus.INITIALIZING if claimed else RunStatus.QUEUED
+        self._require_status(run, expected, RunStatus.INITIALIZING)
         saved = TrialConfiguration.model_validate(trial.configuration)
         # Validate the saved settings against the actual bindings before seeding the ledger.
         current = _configuration(
@@ -176,7 +195,9 @@ class BenchmarkTrialService:
             raise TrialBindingError(
                 "Scenario revision, model version, or catalog changed after submission."
             )
-        initialized = ScenarioStateInitializer(self._session).initialize(run_id, scenario)
+        initialized = ScenarioStateInitializer(self._session).initialize(
+            run_id, scenario, claimed=claimed
+        )
         return InitializedTrial(initialized, saved)
 
     def record_execution(self, run_id: UUID, execution: AgentExecutionResult) -> BenchmarkTrialRead:

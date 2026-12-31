@@ -1,5 +1,6 @@
 """FastAPI application factory and ASGI entry point."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -14,12 +15,17 @@ from ledgerbench.core.config import (
 )
 from ledgerbench.db.engine import create_database_engine
 from ledgerbench.db.session import create_session_factory
+from ledgerbench.model_adapters import OpenRouterModelAdapter
+from ledgerbench.runs.background import AdapterFactory, BackgroundRunExecutor
+from ledgerbench.scenarios import ScenarioRegistry
 
 
 def create_app(
     settings: Settings | None = None,
     *,
     database_settings: DatabaseSettings | None = None,
+    scenario_registry: ScenarioRegistry | None = None,
+    adapter_factory: AdapterFactory | None = None,
 ) -> FastAPI:
     """Create the application with its resolved configuration."""
     if settings is None:
@@ -31,12 +37,26 @@ def create_app(
             database_settings if database_settings is not None else load_database_settings()
         )
         engine = create_database_engine(db_settings)
+        worker = None
         try:
             application.state.db_engine = engine
-            application.state.session_factory = create_session_factory(engine)
+            sessions = create_session_factory(engine)
+            application.state.session_factory = sessions
+            registry = scenario_registry
+            if registry is None and settings.scenario_root is not None:
+                registry = ScenarioRegistry.from_directory(settings.scenario_root)
+            if registry is not None:
+                worker = BackgroundRunExecutor(
+                    sessions, registry, adapter_factory or OpenRouterModelAdapter
+                )
+            application.state.background_runs = worker
             yield
         finally:
-            engine.dispose()
+            try:
+                if worker is not None:
+                    await asyncio.to_thread(worker.close)
+            finally:
+                engine.dispose()
 
     application = FastAPI(
         title=settings.app_name,

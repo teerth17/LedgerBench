@@ -42,9 +42,9 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 6 are complete. Subphase 7.1 (Run management) is in progress. Licensing is pending confirmation.
+Phases 1 through 6 and Subphase 7.1 (Run management) are complete. Subphase 7.2 (Background execution) is in progress. Licensing is pending confirmation.
 
-Use `BenchmarkTrialService` to queue a run with an exact scenario revision, model configuration, and execution mode, then record its execution and evaluation outcomes. See the [run management specification](docs/RUN_MANAGEMENT_SPECIFICATION.md).
+Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and the existing OpenRouter adapter to enable submission. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
 ### Chart of accounts
 
