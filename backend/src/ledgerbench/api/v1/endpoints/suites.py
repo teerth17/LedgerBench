@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from ledgerbench.api.v1.errors import model_submission_error
 from ledgerbench.db.session import get_db_session
 from ledgerbench.model_adapters import ModelAdapterError
+from ledgerbench.runs.aggregation import SuiteResults, SuiteResultsService
 from ledgerbench.runs.background import BackgroundQueueFullError, BackgroundRunExecutor
 from ledgerbench.runs.suites import (
     BenchmarkSuiteCreate,
@@ -63,5 +64,15 @@ def get_suite(
 ) -> BenchmarkSuiteRead:
     try:
         return BenchmarkSuiteService(session).get(suite_id)
+    except BenchmarkSuiteNotFoundError:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Benchmark suite not found.") from None
+
+
+@router.get("/suites/{suite_id}/results")
+def get_suite_results(
+    suite_id: UUID, session: Annotated[Session, Depends(get_db_session)]
+) -> SuiteResults:
+    try:
+        return SuiteResultsService(session).get(suite_id)
     except BenchmarkSuiteNotFoundError:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Benchmark suite not found.") from None

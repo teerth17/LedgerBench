@@ -183,23 +183,9 @@ class BenchmarkSuiteService:
             return tuple(run_ids)
 
     def get(self, suite_id: UUID) -> BenchmarkSuiteRead:
-        suite = self._session.get(BenchmarkSuite, suite_id)
-        if suite is None:
-            raise BenchmarkSuiteNotFoundError(suite_id)
-        configuration = BenchmarkSuiteCreate(submission_id=suite.id, **suite.configuration)
-        statement = (
-            select(BenchmarkRun, BenchmarkTrial)
-            .join(BenchmarkTrial, BenchmarkTrial.run_id == BenchmarkRun.id)
-            .where(
-                BenchmarkTrial.suite_id == suite_id,
-                BenchmarkTrial.suite_position <= configuration.total_trials,
-            )
-            .order_by(BenchmarkTrial.suite_position)
-            .execution_options(populate_existing=True)
-        )
+        suite, configuration, members = self.read_members(suite_id)
         trials = tuple(
-            self._outcome(run, trial, configuration.repetitions)
-            for run, trial in self._session.execute(statement)
+            self._outcome(run, trial, configuration.repetitions) for run, trial in members
         )
         counts = Counter(trial.run.status for trial in trials)
         missing = configuration.total_trials - len(trials)
@@ -219,6 +205,32 @@ class BenchmarkSuiteService:
             missing_trials=missing,
             trial_statuses=dict(counts),
             trials=trials,
+        )
+
+    def read_members(
+        self, suite_id: UUID
+    ) -> tuple[
+        BenchmarkSuite, BenchmarkSuiteCreate, tuple[tuple[BenchmarkRun, BenchmarkTrial], ...]
+    ]:
+        """Read the persisted plan and all of its current run/trial pairs."""
+        suite = self._session.get(BenchmarkSuite, suite_id)
+        if suite is None:
+            raise BenchmarkSuiteNotFoundError(suite_id)
+        configuration = BenchmarkSuiteCreate(submission_id=suite.id, **suite.configuration)
+        statement = (
+            select(BenchmarkRun, BenchmarkTrial)
+            .join(BenchmarkTrial, BenchmarkTrial.run_id == BenchmarkRun.id)
+            .where(
+                BenchmarkTrial.suite_id == suite_id,
+                BenchmarkTrial.suite_position <= configuration.total_trials,
+            )
+            .order_by(BenchmarkTrial.suite_position)
+            .execution_options(populate_existing=True)
+        )
+        return (
+            suite,
+            configuration,
+            tuple((run, trial) for run, trial in self._session.execute(statement)),
         )
 
     @staticmethod

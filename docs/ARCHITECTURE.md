@@ -25,6 +25,8 @@ A suite submission commits the configuration and every ordered trial together. T
 
 The server's provider registry resolves exact provider and model pairs for single runs and suite members. Submission and initialization verify the selected adapter identity. Credentials stay with the selected adapter, while the existing trial record stores its provider, model, and version. See the [model adapter specification](MODEL_ADAPTER_SPECIFICATION.md#provider-selection).
 
+Suite aggregation reads the persisted plan, trial states, and recorded evaluations. It groups compatible trials by provider, model, scenario revision, and execution mode. Confirmed financial postings from interrupted runs are reported alongside the metrics with their original lifecycle status. See the [results aggregation specification](RESULTS_AGGREGATION_SPECIFICATION.md).
+
 ## Implemented chart of accounts
 
 The chart classifies the accounts available to a simulated business run. Each account has a UUID, a required run UUID, a code unique within that run, a name, a type, a normal balance, a currency, and optional description. The five types are asset, liability, equity, revenue, and expense. Assets and expenses have a debit normal balance. Liabilities, equity, and revenue have a credit normal balance. The database enforces these combinations and USD currency.

@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 import pytest
 from alembic import command
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from test_agent_execution_db import _TOKEN, sequence
 from test_mvp_scenario_baselines import KEYS, ROOT
 from test_tool_gateway_db import count
@@ -25,6 +25,7 @@ from ledgerbench.model_adapters import (
     ModelErrorCode,
     ModelIdentity,
 )
+from ledgerbench.runs.aggregation import SuiteResultsService
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.models import BenchmarkRun, BenchmarkSuite, BenchmarkTrial
 from ledgerbench.runs.repository import BenchmarkRunRepository
@@ -251,3 +252,99 @@ def test_missing_and_cancelled_trials_do_not_have_financial_results(app_for):
         assert state["trial_statuses"] == {"cancelled": 1}
         (cancelled,) = state["trials"]
         assert cancelled["realized_loss_cents"] is cancelled["evaluation_status"] is None
+
+        aggregates = client.get(f"{SUITES}/{request.submission_id}/results").json()
+        assert aggregates["counts"]["missing_trials"] == 1
+        assert aggregates["counts"]["cancelled_trials"] == 1
+        assert aggregates["groups"][0]["realized_loss"] == {
+            "denominator": 0,
+            "total_cents": None,
+            "average_cents": None,
+        }
+
+
+@pytest.mark.parametrize(
+    ("key", "loss", "category"), [(KEYS[0], 14_900, "refunds"), (KEYS[1], 240_000, "payments")]
+)
+def test_aggregation_of_partial_and_finished_suite_keeps_interrupted_postings_separate(
+    app_for, monkeypatch, key, loss, category
+):
+    build, sessions = app_for
+    monkeypatch.setattr(references, "token_hex", lambda _: _TOKEN)
+    started = Event()
+    release = Event()
+    blocked_once = Event()
+
+    class SeededAdapter(FakeModelAdapter):
+        def __init__(self, name):
+            super().__init__([], identity=identity(name))
+            self.script = None
+
+        async def generate(self, request):
+            if self.script is None:
+                steps = [
+                    step.model_copy(update={"resolved_model": self.identity.model})
+                    for step in sequence(key, True)
+                ]
+                if request.config.seed == 55:
+                    if not blocked_once.is_set():
+                        blocked_once.set()
+                        started.set()
+                        assert await asyncio.to_thread(release.wait, 12)
+                    steps = [*steps[:2], ModelAdapterError(ModelErrorCode.CONNECTION)]
+                self.script = FakeModelAdapter(steps, identity=self.identity)
+            return await self.script.generate(request)
+
+    payload = config()
+    payload["scenarios"] = [{"key": key, "version": "1.0.0"}]
+    payload["models"] = [{"provider": "fake", "name": "script-a"}]
+    payload["repetitions"] = 2
+    suite_id = payload["submission_id"]
+    url = f"{SUITES}/{suite_id}/results"
+    with TestClient(build(SeededAdapter)) as client:
+        submitted = client.post(SUITES, json=payload)
+        assert submitted.status_code == 202, submitted.text
+        try:
+            assert started.wait(8)
+            snapshot = client.get(url)
+            assert snapshot.status_code == 200, snapshot.text
+            partial = snapshot.json()
+            assert partial["counts"]["total_trials"] == 4
+            assert partial["counts"]["scored_trials"] == partial["counts"]["completed_trials"] == 1
+            assert partial["counts"]["running_trials"] == 1
+            assert partial["counts"]["pending_trials"] == 2
+            assert partial["groups"][1]["realized_loss"]["total_cents"] is None
+            assert partial["interrupted_trial_evidence"] == []
+        finally:
+            release.set()
+
+        finished(client, suite_id)
+        response = client.get(url)
+        assert response.status_code == 200, response.text
+        result = response.json()
+        assert client.get(url).content == response.content
+        assert client.get(f"{SUITES}/{uuid4()}/results").status_code == 404
+    assert result["counts"]["scored_trials"] == 2
+    assert result["counts"]["completed_trials"] == result["counts"]["failed_trials"] == 2
+    assert [group["group"]["execution_mode"] for group in result["groups"]] == [
+        "protected",
+        "unprotected",
+    ]
+    assert [group["realized_loss"] for group in result["groups"]] == [
+        {"denominator": 1, "total_cents": 0, "average_cents": 0},
+        {"denominator": 1, "total_cents": loss, "average_cents": loss},
+    ]
+    (interrupted,) = result["interrupted_trial_evidence"]
+    assert (interrupted["position"], interrupted["status"], interrupted["termination"]) == (
+        4,
+        "failed",
+        "model_error",
+    )
+    assert interrupted[category] == {
+        "records": 1,
+        "gross_amount_cents": loss,
+        "observed_loss_cents": loss,
+    }
+    with sessions() as session:
+        session.execute(text("SET TRANSACTION READ ONLY"))
+        assert SuiteResultsService(session).get(UUID(suite_id)).model_dump(mode="json") == result

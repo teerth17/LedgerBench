@@ -23,6 +23,8 @@ The background worker handles suites sequentially in one queue slot. Individual 
 
 The configuration and trial checkpoints survive a restart. Dispatch stays in memory, so an interruption can leave queued or active trials with no terminal outcome. Repeating a submission ID does not resume execution. The ordinary runner and its financial safeguards are shared with single-run dispatch.
 
+Use the suite's `/results` endpoint for read-only, per-group summary metrics. See the [results aggregation specification](RESULTS_AGGREGATION_SPECIFICATION.md).
+
 ## Local verification
 
 Use [disposable PostgreSQL](../README.md#postgresql-integration-tests) for integration tests. Run from `backend/`.
