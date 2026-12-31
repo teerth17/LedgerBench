@@ -9,9 +9,11 @@ from sqlalchemy import (
     Enum,
     ForeignKey,
     Index,
+    Integer,
     PrimaryKeyConstraint,
     String,
     Text,
+    UniqueConstraint,
     Uuid,
     func,
 )
@@ -20,6 +22,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from ledgerbench.db.base import POSTGRES_WHITESPACE, Base
 from ledgerbench.runs.enums import ExecutionMode, RunStatus
+
+MAX_SUITE_TRIALS = 32
 
 
 class BenchmarkRun(Base):
@@ -117,6 +121,20 @@ class BenchmarkRun(Base):
     failure_reason: Mapped[str | None] = mapped_column(Text)
 
 
+class BenchmarkSuite(Base):
+    """An explicitly submitted matrix with immutable configuration."""
+
+    __tablename__ = "benchmark_suites"
+    __table_args__ = (
+        PrimaryKeyConstraint(name="pk_benchmark_suites"),
+        CheckConstraint("jsonb_typeof(configuration) = 'object'", name="ck_suite_configuration"),
+    )
+
+    id: Mapped[UUID] = mapped_column(Uuid, primary_key=True)
+    configuration: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class BenchmarkTrial(Base):
     """The configuration and recorded outcomes of one managed run."""
 
@@ -124,6 +142,13 @@ class BenchmarkTrial(Base):
     __table_args__ = (
         PrimaryKeyConstraint(name="pk_benchmark_trials"),
         CheckConstraint("jsonb_typeof(configuration) = 'object'", name="ck_trial_configuration"),
+        CheckConstraint(
+            "(suite_id IS NULL AND suite_position IS NULL) OR "
+            "(suite_id IS NOT NULL AND suite_position IS NOT NULL AND "
+            f"suite_position BETWEEN 1 AND {MAX_SUITE_TRIALS})",
+            name="ck_trial_suite_position",
+        ),
+        UniqueConstraint("suite_id", "suite_position", name="uq_trial_suite_position"),
         CheckConstraint(
             "execution_id IS NULL OR termination IS NOT NULL", name="ck_trial_execution_id"
         ),
@@ -141,6 +166,10 @@ class BenchmarkTrial(Base):
         primary_key=True,
     )
     configuration: Mapped[dict] = mapped_column(JSONB)
+    suite_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("benchmark_suites.id", name="fk_trial_suite", ondelete="RESTRICT")
+    )
+    suite_position: Mapped[int | None] = mapped_column(Integer)
     termination: Mapped[str | None] = mapped_column(String(32))
     execution_id: Mapped[UUID | None] = mapped_column(Uuid)
     evaluation: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))

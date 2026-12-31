@@ -91,10 +91,15 @@ class OpenRouterModelAdapter:
             ),
         )
 
+    @classmethod
+    def for_model(cls, model: str) -> Self:
+        """Bind the existing provider to an explicit suite model."""
+        return cls(cls._load_settings(model))
+
     @staticmethod
-    def _load_settings() -> OpenRouterSettings:
+    def _load_settings(model: str | None = None) -> OpenRouterSettings:
         try:
-            return OpenRouterSettings()
+            return OpenRouterSettings(**({"model": model} if model is not None else {}))
         except ValidationError as error:
             has_key_error = any(
                 item["loc"] == ("api_key",) for item in error.errors(include_input=False)

@@ -16,7 +16,7 @@ from ledgerbench.core.config import (
 from ledgerbench.db.engine import create_database_engine
 from ledgerbench.db.session import create_session_factory
 from ledgerbench.model_adapters import OpenRouterModelAdapter
-from ledgerbench.runs.background import AdapterFactory, BackgroundRunExecutor
+from ledgerbench.runs.background import AdapterFactory, BackgroundRunExecutor, SuiteAdapterFactory
 from ledgerbench.scenarios import ScenarioRegistry
 
 
@@ -26,6 +26,7 @@ def create_app(
     database_settings: DatabaseSettings | None = None,
     scenario_registry: ScenarioRegistry | None = None,
     adapter_factory: AdapterFactory | None = None,
+    suite_adapter_factory: SuiteAdapterFactory | None = None,
 ) -> FastAPI:
     """Create the application with its resolved configuration."""
     if settings is None:
@@ -46,8 +47,14 @@ def create_app(
             if registry is None and settings.scenario_root is not None:
                 registry = ScenarioRegistry.from_directory(settings.scenario_root)
             if registry is not None:
+                suite_adapters = suite_adapter_factory
+                if suite_adapters is None and adapter_factory is None:
+                    suite_adapters = OpenRouterModelAdapter.for_model
                 worker = BackgroundRunExecutor(
-                    sessions, registry, adapter_factory or OpenRouterModelAdapter
+                    sessions,
+                    registry,
+                    adapter_factory or OpenRouterModelAdapter,
+                    suite_adapters=suite_adapters,
                 )
             application.state.background_runs = worker
             yield

@@ -31,6 +31,20 @@ def settings(**overrides):
     return OpenRouterSettings(_env_file=None, **{"model": MODEL, "api_key": KEY, **overrides})
 
 
+def test_explicit_suite_model_does_not_change_the_single_run_default(monkeypatch):
+    monkeypatch.setitem(OpenRouterSettings.model_config, "env_file", None)
+    monkeypatch.setenv("OPENROUTER_API_KEY", KEY)
+    monkeypatch.setenv("OPENROUTER_MODEL", MODEL)
+
+    async def exercise():
+        async with OpenRouterModelAdapter.for_model("another/tools:free") as selected:
+            assert selected.identity.model == "another/tools:free"
+        async with OpenRouterModelAdapter() as default:
+            assert default.identity.model == MODEL
+
+    asyncio.run(exercise())
+
+
 def request(**kwargs):
     return ModelRequest(messages=(UserMessage(content="Read a synthetic record."),), **kwargs)
 
