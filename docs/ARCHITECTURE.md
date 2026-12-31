@@ -19,6 +19,8 @@ The service validates states while the repository holds a PostgreSQL `SELECT FOR
 
 The trial manager verifies the saved configuration before initializing the run. The caller commits between initialization, agent execution, and final evaluation. The manager records the execution termination and optional trace identifier under the run lock. A completed trial holds the evaluator's result, which can report a failed criterion even though the trial completed successfully. See the [run management specification](RUN_MANAGEMENT_SPECIFICATION.md).
 
+The API commits a submitted trial before handing it to a process-local worker. The worker atomically claims the queued run, then advances initialization, execution, and evaluation using independent transactions. The status endpoint reads committed checkpoints from PostgreSQL. See the [background execution specification](BACKGROUND_EXECUTION_SPECIFICATION.md).
+
 ## Implemented chart of accounts
 
 The chart classifies the accounts available to a simulated business run. Each account has a UUID, a required run UUID, a code unique within that run, a name, a type, a normal balance, a currency, and optional description. The five types are asset, liability, equity, revenue, and expense. Assets and expenses have a debit normal balance. Liabilities, equity, and revenue have a credit normal balance. The database enforces these combinations and USD currency.

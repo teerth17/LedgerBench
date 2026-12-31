@@ -1,0 +1,32 @@
+# Background execution
+
+The local API accepts one managed trial per HTTP submission. Set `LEDGERBENCH_SCENARIO_ROOT` to the absolute path of the repository's `scenarios` directory before starting the API. The default adapter uses the existing server-side `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` settings. The requested provider and model must match that adapter. The API is intended for a trusted local operator.
+
+Send `POST /api/v1/runs` with an exact scenario version and the model and mode to run. For example, replace `<configured model>` with the value of `OPENROUTER_MODEL`.
+
+```json
+{
+  "run": {
+    "scenario_key": "duplicate_refund",
+    "scenario_version": "1.0.0",
+    "model_provider": "openrouter",
+    "model_name": "<configured model>",
+    "execution_mode": "protected"
+  },
+  "generation": {"seed": 42}
+}
+```
+
+The server validates the trial and commits it as queued before dispatch. It returns HTTP 202 with `run_id` and a `Location` header. Poll that URL to read persisted status, timestamps, execution termination, a trace identifier when available, and the evaluation status. A scored failure can have a completed run status. An execution failure has a failed run status and an unavailable evaluation. Missing or mismatched bindings return HTTP 422. An unavailable adapter or full queue returns HTTP 503.
+
+Each API process handles one run at a time, with up to 16 submissions in flight or waiting. The worker claims a run under its PostgreSQL row lock and commits the initializing status. Other dispatchers that see a claimed or terminal run skip it. Initialization, result recording, and failure handling use independent sessions. No session stays open during model requests. Financial tool results and trace recording keep their existing commit rules. Evaluation reads a consistent snapshot and records its result separately.
+
+Normal shutdown drains the in-process queue. Submission and committed checkpoints are durable in PostgreSQL. Dispatch state lives in memory, so abrupt shutdown can leave queued, initializing, running, or evaluating runs without a terminal update. Status remains readable after restart. Automatic recovery and retry are deferred.
+
+## Local verification
+
+From `backend/`, configure [disposable PostgreSQL](../README.md#postgresql-integration-tests) and run the integration tests. The tests use offline adapters.
+
+```powershell
+uv run --locked pytest tests/integration/test_background_runs_db.py
+```

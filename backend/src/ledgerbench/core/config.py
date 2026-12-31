@@ -23,6 +23,14 @@ class Settings(BaseSettings):
     app_version: str = Field(default_factory=lambda: version("ledgerbench"))
     environment: Environment = "development"
     api_v1_prefix: str = "/api/v1"
+    scenario_root: Path | None = None
+
+    @field_validator("scenario_root")
+    @classmethod
+    def validate_scenario_root(cls, value: Path | None) -> Path | None:
+        if value is not None and not value.is_absolute():
+            raise ValueError("expected an absolute scenario root")
+        return value
 
 
 @cache

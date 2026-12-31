@@ -11,7 +11,7 @@
 
 Lifecycle writes lock the run first. The caller controls commit, rollback, and sequencing. The agent gateway applies the persisted mode and financial rules during execution. The scorer uses the same rules regardless of mode. Trial persistence holds settings and typed outcomes for trusted callers, including private evaluation criteria. Credentials, provider payloads, raw exceptions, and initial-baseline reconstruction stay outside trial persistence.
 
-The existing run service remains available for low-level callers. Managed trials use a separate row, so existing runs require no backfill. This interface provides synchronous lifecycle checkpoints. Scheduling, resume after interruption, suites, and aggregation remain later work.
+The existing run service remains available for low-level callers. Managed trials use a separate row, so existing runs require no backfill. A worker can commit `claim(run_id)` to enter `initializing` before calling `initialize(..., claimed=True)`. This lets independent dispatchers contend for a queued run under the existing row lock. See the [background execution specification](BACKGROUND_EXECUTION_SPECIFICATION.md).
 
 ## Local verification
 

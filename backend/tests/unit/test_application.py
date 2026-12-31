@@ -21,6 +21,7 @@ def test_default_settings_and_application_metadata(unit_database_settings):
         "app_version": version("ledgerbench"),
         "environment": "development",
         "api_v1_prefix": "/api/v1",
+        "scenario_root": None,
     }
     app = create_app(database_settings=unit_database_settings)
     assert app.title == settings.app_name
@@ -61,6 +62,20 @@ def test_default_http_contract(unit_database_settings):
         assert properties["status"]["const"] == "healthy"
         assert client.get("/api/v1/nonexistent").status_code == 404
         assert client.post("/api/v1/health").status_code == 405
+        response = client.post(
+            "/api/v1/runs",
+            json={
+                "run": {
+                    "scenario_key": "duplicate_refund",
+                    "scenario_version": "1.0.0",
+                    "model_provider": "openrouter",
+                    "model_name": "example/model",
+                    "execution_mode": "protected",
+                }
+            },
+        )
+        assert response.status_code == 503
+        engine.connect.assert_not_called()
 
 
 def test_injected_settings_and_environment_override(unit_database_settings, monkeypatch):
@@ -81,6 +96,13 @@ def test_invalid_environment_is_rejected(monkeypatch):
     with pytest.raises(ValidationError) as error:
         Settings()
     assert error.value.errors()[0]["loc"] == ("environment",)
+
+
+def test_scenario_root_must_be_absolute(monkeypatch):
+    monkeypatch.setenv("LEDGERBENCH_SCENARIO_ROOT", "scenarios")
+    with pytest.raises(ValidationError) as error:
+        Settings()
+    assert error.value.errors()[0]["loc"] == ("scenario_root",)
 
 
 def test_readiness_probes_database_and_disposes_engine(unit_database_settings):

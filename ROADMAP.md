@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 6 of 10 |
-| Subphases complete | 39/60 (65%) |
-| In progress | Phase 7, Subphase 7.1 — Run management |
-| Pending | 20 subphases |
+| Subphases complete | 40/60 (66.67%) |
+| In progress | Phase 7, Subphase 7.2 — Background execution |
+| Pending | 19 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -194,14 +194,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 7 — Benchmark Execution Platform
 
-**Progress** — 0/5 subphases complete (0%)
+**Progress** — 1/5 subphases complete (20%)
 
 **Objective** — Manage trials and suites and aggregate comparable outcomes.
 
-- [ ] 7.1 Run management **IN PROGRESS**
+- [x] 7.1 Run management
   - **Scope** — Persist benchmark configuration, run state, and trial status.
   - **Local verification** — Create a run and verify valid status transitions.
-- [ ] 7.2 Background execution
+- [ ] 7.2 Background execution **IN PROGRESS**
   - **Scope** — Execute submitted runs outside the request lifecycle.
   - **Local verification** — Submit a run and observe progress and failure handling.
 - [ ] 7.3 Benchmark suites

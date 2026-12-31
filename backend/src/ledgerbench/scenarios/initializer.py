@@ -61,7 +61,9 @@ class ScenarioStateInitializer:
         self._payments = PaymentService(session)
         self._refunds = RefundService(session)
 
-    def initialize(self, run_id: UUID, scenario: LoadedScenario) -> ScenarioInitializationResult:
+    def initialize(
+        self, run_id: UUID, scenario: LoadedScenario, *, claimed: bool = False
+    ) -> ScenarioInitializationResult:
         definition = scenario.definition
         metadata, state = definition.metadata, definition.initial_state
 
@@ -69,14 +71,16 @@ class ScenarioStateInitializer:
             run = self._run_rows.get_for_update(run_id)
             if run is None:
                 raise BenchmarkRunNotFoundError(run_id)
-            if run.status is not RunStatus.QUEUED:
+            expected = RunStatus.INITIALIZING if claimed else RunStatus.QUEUED
+            if run.status is not expected:
                 raise InvalidRunTransitionError(run_id, run.status, RunStatus.INITIALIZING)
             if (run.scenario_key, run.scenario_version) != (metadata.key, metadata.version):
                 raise ScenarioRunMismatchError(
                     f"Scenario identity does not match queued run {run_id}"
                 )
 
-            run = self._runs.transition(run_id, RunStatus.INITIALIZING)
+            if not claimed:
+                run = self._runs.transition(run_id, RunStatus.INITIALIZING)
             run.scenario_content_sha256 = scenario.content_sha256
             run.scenario_source_sha256 = scenario.source_sha256
             self._run_rows.flush()
