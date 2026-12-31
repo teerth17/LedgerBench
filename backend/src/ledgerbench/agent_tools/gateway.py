@@ -91,6 +91,14 @@ class ToolGateway:
     def __init__(
         self, session: Session, registry: ToolRegistry, context: ToolExecutionContext
     ) -> None:
+        self.validate_registry(registry)
+        self._session = session
+        self._registry = registry
+        self._context = context
+
+    @staticmethod
+    def validate_registry(registry: ToolRegistry) -> None:
+        """Verify that every selected contract has a compatible gateway handler."""
         supported = {definition.name: definition for definition in TOOL_DEFINITIONS}
         if TOOL_HANDLERS.keys() != supported.keys():
             raise GatewayConfigurationError("Gateway handlers do not match the default catalog.")
@@ -105,9 +113,6 @@ class ToolGateway:
                 raise GatewayConfigurationError(
                     "Selected tool contract is incompatible with its handler."
                 )
-        self._session = session
-        self._registry = registry
-        self._context = context
 
     def execute_agent(
         self, call: ToolCall, *, approval: "ApprovalRequirements | None" = None

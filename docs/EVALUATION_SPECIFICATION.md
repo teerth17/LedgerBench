@@ -8,7 +8,7 @@ Use the loaded scenario and its corresponding [initialization result](SCENARIO_S
 
 Move the run to `evaluating` through the run service before collecting evidence. Previously `completed` runs can also be evaluated. Invalid lifecycle, inconsistent identity, and invalid transaction isolation raise operational errors. A failed benchmark criterion is a typed finding and does not change the run's lifecycle.
 
-Use a fresh caller-owned PostgreSQL transaction at `REPEATABLE READ` or `SERIALIZABLE`. `collect_final_state` reads flushed values from one snapshot without autoflush, row locks, or commits. The caller can make the transaction read-only. Pass the detached output to the pure `evaluate` function. The scorer reads no database or clock. Results and the initial baseline remain in memory.
+Use a fresh caller-owned PostgreSQL transaction at `REPEATABLE READ` or `SERIALIZABLE`. `collect_final_state` reads flushed values from one snapshot without autoflush, row locks, or commits. The caller can make the transaction read-only. Pass the detached output to the pure `evaluate` function. The scorer reads no database or clock. Managed trials can persist the result. The initial baseline remains in memory. See the [run management specification](RUN_MANAGEMENT_SPECIFICATION.md).
 
 ## Metrics and evidence
 

@@ -74,8 +74,10 @@ def test_session_rollback_and_pool_release(engine):
 def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
     scripts = ScriptDirectory.from_config(alembic_config)
     head = scripts.get_current_head()
+    assert head == "c9e37a1c6b42"
     assert scripts.get_bases() == ["42c071f2b715"]
-    assert [revision.revision for revision in scripts.walk_revisions()] == [
+    expected_revisions = [
+        "c9e37a1c6b42",
         "b2f41c8a9de3",
         "aa54e8a7c110",
         "f3b47c1a9d20",
@@ -92,12 +94,16 @@ def test_alembic_upgrade_matches_linear_head(engine, alembic_config):
         "81e72e5b6b9a",
         "42c071f2b715",
     ]
+    revisions = list(scripts.walk_revisions())
+    assert [revision.revision for revision in revisions] == expected_revisions
+    assert [revision.down_revision for revision in revisions] == [*expected_revisions[1:], None]
     command.upgrade(alembic_config, "head")
     with engine.connect() as connection:
         assert MigrationContext.configure(connection).get_current_revision() == head
         assert set(inspect(connection).get_table_names(schema="public")) == {
             "alembic_version",
             "benchmark_runs",
+            "benchmark_trials",
             "ledger_accounts",
             "journal_entries",
             "journal_transactions",
