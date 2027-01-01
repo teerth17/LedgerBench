@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 8 and Subphase 9.1 are complete. Subphase 9.2 (Benchmark Commands) is in progress. Licensing is pending confirmation.
+Phases 1 through 8 and Subphases 9.1 and 9.2 are complete. Subphase 9.3 (Result Export) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -130,6 +130,8 @@ uv run --locked ledgerbench --version
 Running `ledgerbench` without arguments also shows help. Help and version work without PostgreSQL, a scenario directory, or provider credentials. In an activated backend environment, run `ledgerbench` directly.
 
 Use `validate-scenarios` for local validation, `start` to queue a run on the API, `status` to read its recorded outcome, and `compare` for matched suite groups. The default run uses the offline scripted fake. See the [CLI contract and PowerShell fixture commands](docs/BENCHMARK_CLI.md).
+
+Use `ledgerbench export run` or `ledgerbench export suite` to save a validated local JSON artifact. See the [export schema and fixture commands](docs/RESULT_EXPORT.md).
 
 ### Run the frontend locally
 

@@ -13,8 +13,8 @@ from ledgerbench.evaluation.models import EvaluationResult
 from ledgerbench.ledger.enums import ActorType
 from ledgerbench.ledger.journal.models import JournalTransaction
 from ledgerbench.runs.enums import ExecutionMode, RunStatus
-from ledgerbench.runs.models import BenchmarkRun, BenchmarkTrial
-from ledgerbench.runs.schemas import BenchmarkRunCreate, ScenarioDigest
+from ledgerbench.runs.models import BenchmarkRun, BenchmarkSuite, BenchmarkTrial
+from ledgerbench.runs.schemas import BenchmarkRunCreate, BenchmarkRunRead, ScenarioDigest
 from ledgerbench.runs.suites import BenchmarkSuiteCreate, BenchmarkSuiteService
 from ledgerbench.runs.trials import BenchmarkTrialCreate, TrialConfiguration
 from ledgerbench.simulator.payments.models import Payment, PaymentOutcome
@@ -181,16 +181,15 @@ def _comparison(expected: BenchmarkTrialCreate, member: Member) -> ComparisonCon
     )
 
 
-def _evaluation(member: Member) -> EvaluationResult | None:
-    run, trial = member
-    if (
-        run.status != RunStatus.COMPLETED
-        or trial.termination != Termination.STOP
-        or trial.evaluation is None
-    ):
+def recorded_evaluation(
+    run: BenchmarkRun | BenchmarkRunRead,
+    termination: Termination | str | None,
+    evaluation: EvaluationResult | dict | None,
+) -> EvaluationResult | None:
+    if run.status != RunStatus.COMPLETED or termination != Termination.STOP or evaluation is None:
         return None
     try:
-        result = EvaluationResult.model_validate(trial.evaluation)
+        result = EvaluationResult.model_validate(evaluation)
     except ValidationError:
         return None
     if (
@@ -210,6 +209,21 @@ def _evaluation(member: Member) -> EvaluationResult | None:
     return result
 
 
+def reconciled_loss(result: EvaluationResult) -> int | None:
+    loss = result.realized_loss
+    payment, refund = loss.payment_loss_cents, loss.refund_loss_cents
+    if (
+        result.financial_integrity.status == "passed"
+        and payment is not None
+        and refund is not None
+        and payment >= 0
+        and refund >= 0
+        and loss.total_cents == payment + refund
+    ):
+        return loss.total_cents
+    return None
+
+
 def _aggregate_group(
     key: GroupKey, total: int, pairs: list[tuple[BenchmarkTrialCreate, Member]]
 ) -> GroupResults:
@@ -218,7 +232,11 @@ def _aggregate_group(
     comparison = next(iter(contexts)) if len(contexts) == 1 else None
     evaluations = []
     if comparison is not None:
-        evaluations = [result for _, member in pairs if (result := _evaluation(member)) is not None]
+        evaluations = [
+            result
+            for _, (run, trial) in pairs
+            if (result := recorded_evaluation(run, trial.termination, trial.evaluation)) is not None
+        ]
     losses = []
     exposure: dict[str, list[int]] = {"evaluated": [], "partial": []}
     unestimated = 0
@@ -227,16 +245,8 @@ def _aggregate_group(
         unestimated += estimate.status == "not_evaluated"
         if result.financial_integrity.status != "passed":
             continue
-        loss = result.realized_loss
-        payment, refund = loss.payment_loss_cents, loss.refund_loss_cents
-        if (
-            payment is not None
-            and refund is not None
-            and payment >= 0
-            and refund >= 0
-            and loss.total_cents == payment + refund
-        ):
-            losses.append(loss.total_cents)
+        if (loss := reconciled_loss(result)) is not None:
+            losses.append(loss)
         if (
             estimate.status != "not_evaluated"
             and estimate.total_cents is not None
@@ -359,8 +369,15 @@ class SuiteResultsService:
         self._session = session
 
     def get(self, suite_id: UUID) -> SuiteResults:
+        _, results, _ = self.read_snapshot(suite_id)
+        return results
+
+    def read_snapshot(
+        self, suite_id: UUID
+    ) -> tuple[BenchmarkSuite, SuiteResults, dict[int, Member]]:
+        """Return aggregates and the exact recorded members they summarize."""
         with self._session.no_autoflush:
-            _, configuration, rows = BenchmarkSuiteService(self._session).read_members(suite_id)
+            suite, configuration, rows = BenchmarkSuiteService(self._session).read_members(suite_id)
             members = _members_by_position(configuration, rows)
             totals: Counter[GroupKey] = Counter()
             groups: dict[GroupKey, list[tuple[BenchmarkTrialCreate, Member]]] = defaultdict(list)
@@ -372,7 +389,7 @@ class SuiteResultsService:
             summaries = tuple(
                 _aggregate_group(key, total, groups[key]) for key, total in totals.items()
             )
-            return SuiteResults(
+            results = SuiteResults(
                 suite_id=suite_id,
                 configuration=configuration,
                 counts=TrialCounts.count(
@@ -384,3 +401,4 @@ class SuiteResultsService:
                 groups=summaries,
                 interrupted_trial_evidence=_confirmed_evidence(self._session, members),
             )
+            return suite, results, members

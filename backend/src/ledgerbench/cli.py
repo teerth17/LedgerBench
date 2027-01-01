@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from enum import StrEnum
 from os.path import abspath
 from pathlib import Path
 from typing import Annotated
@@ -54,6 +55,45 @@ def _api(context: typer.Context) -> Iterator[Client]:
     except ApiError as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from None
+
+
+class ExportKind(StrEnum):
+    RUN = "run"
+    SUITE = "suite"
+
+
+@app.command("export")
+def export_results(
+    context: typer.Context,
+    kind: Annotated[ExportKind, typer.Argument(help="Export a run or a suite.")],
+    identifier: Annotated[UUID, typer.Argument(help="Persisted run or suite UUID.")],
+    output: Annotated[Path, typer.Option("--output", help="New local JSON file.")],
+) -> None:
+    """Save a validated local result artifact."""
+    from ledgerbench.cli_export import write_artifact
+    from ledgerbench.runs.export_models import RunArtifact, SuiteArtifact
+
+    with _api(context) as client:
+        if kind is ExportKind.RUN:
+            artifact = request(client, f"runs/{identifier}/export", RunArtifact)
+            actual = artifact.run.run_id
+        else:
+            artifact = request(client, f"suites/{identifier}/export", SuiteArtifact)
+            actual = artifact.suite_id
+        if actual != identifier:
+            raise ApiError("The API returned an artifact for a different benchmark ID.")
+    try:
+        write_artifact(output, artifact)
+    except FileExistsError:
+        typer.echo("The output already exists. Choose a new file.", err=True)
+        raise typer.Exit(1) from None
+    except OSError:
+        typer.echo(
+            "Could not write the artifact. Check the output directory and filesystem support.",
+            err=True,
+        )
+        raise typer.Exit(1) from None
+    typer.echo(f"Saved local result export to {output}")
 
 
 @app.command("validate-scenarios")

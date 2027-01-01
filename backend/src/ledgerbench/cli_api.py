@@ -96,6 +96,8 @@ def request[T: BaseModel](
         raise ApiError(_REJECTIONS[detail])
     if response.status_code == 404:
         raise ApiError("The API resource was not found. Check the ID and API base URL.")
+    if response.status_code == 409 and detail == "Recorded results did not pass export validation.":
+        raise ApiError("Recorded results did not pass export validation.")
     if response.status_code == 422:
         raise ApiError(
             "The API rejected the configuration. Check the scenario, model, and settings."
