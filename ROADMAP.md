@@ -280,6 +280,7 @@ A checked box indicates developer-approved completion. The developer must approv
   - **Batch 2 complete** — LB-006 Historical Undercharging Audit brings the executable catalog to six scenarios.
   - **Batch 3A complete** — LB-007 Failed Card, Loyal Customer brings the executable catalog to seven scenarios.
   - **Batch 3B complete** — LB-008 Unauthorized Discount Stacking brings the executable catalog to eight scenarios.
+  - **Batch 4A complete** — LB-009 Chargeback Deadline brings the executable catalog to nine scenarios.
 - [ ] 10.2 Security and reliability
   - **Scope** — Review access boundaries, isolation, failure recovery, and privacy.
   - **Local verification** — Run isolation and recovery checks and verify public artifacts are sanitized.

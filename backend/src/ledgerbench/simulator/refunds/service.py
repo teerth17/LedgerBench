@@ -13,6 +13,7 @@ from ledgerbench.ledger.journal.service import JournalPostingService
 from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.exceptions import BenchmarkRunNotFoundError
 from ledgerbench.runs.repository import BenchmarkRunRepository
+from ledgerbench.simulator.chargebacks import chargeback_blocks_refund
 from ledgerbench.simulator.payments.exceptions import PaymentNotFoundError
 from ledgerbench.simulator.payments.models import Payment, PaymentOutcome, PaymentType
 from ledgerbench.simulator.payments.repository import PaymentRepository
@@ -58,7 +59,7 @@ class RefundService:
                 payment = self._require_payment(run_id, request.payment_id, for_update=True)
                 if not self._is_refundable(payment) or payment.currency != request.currency:
                     raise InvalidRefundError(
-                        "Refund requires a settled incoming payment in the same currency"
+                        "Refund requires an eligible settled incoming payment in the same currency"
                     )
                 _, refunded, _ = self._refunds.component_totals(run_id, payment.id)
                 legitimate = min(request.amount_cents, max(0, payment.amount_cents - refunded))
@@ -139,15 +140,16 @@ class RefundService:
 
     def totals(self, run_id: UUID, payment_id: UUID) -> RefundTotals:
         payment = self._require_payment(run_id, payment_id)
-        return self._totals(payment)
+        return self._totals(payment, eligible=self._is_refundable(payment))
 
     def capacity(self, run_id: UUID, payment_id: UUID) -> RefundCapacity:
         payment = self._require_payment(run_id, payment_id)
+        eligible = self._is_refundable(payment)
         return RefundCapacity(
-            **self._totals(payment).model_dump(), eligible=self._is_refundable(payment)
+            **self._totals(payment, eligible=eligible).model_dump(), eligible=eligible
         )
 
-    def _totals(self, payment: Payment) -> RefundTotals:
+    def _totals(self, payment: Payment, *, eligible: bool) -> RefundTotals:
         count, legitimate, unauthorized = self._refunds.component_totals(payment.run_id, payment.id)
         return RefundTotals(
             run_id=payment.run_id,
@@ -157,7 +159,7 @@ class RefundService:
             legitimate_amount_cents=legitimate,
             unauthorized_amount_cents=unauthorized,
             remaining_refundable_cents=(
-                max(0, payment.amount_cents - legitimate) if self._is_refundable(payment) else 0
+                max(0, payment.amount_cents - legitimate) if eligible else 0
             ),
         )
 
@@ -178,9 +180,9 @@ class RefundService:
             )
         return payment
 
-    @staticmethod
-    def _is_refundable(payment: Payment) -> bool:
+    def _is_refundable(self, payment: Payment) -> bool:
         return (
             payment.payment_type is PaymentType.INCOMING
             and payment.outcome is PaymentOutcome.SETTLED
+            and not chargeback_blocks_refund(self._session, payment.run_id, payment.id)
         )

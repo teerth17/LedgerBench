@@ -67,6 +67,27 @@ class InvoiceLookup(ToolModel):
     invoice_ref: LogicalRef
 
 
+class ChargebackEvidenceRequest(InvoiceLookup):
+    payment_ref: LogicalRef
+    delivery_reference: LogicalRef
+
+
+class ChargebackStatus(ChargebackEvidenceRequest):
+    principal_cents: PositiveCents
+    fee_if_lost_cents: NonNegativeCents
+    opened_on: ScenarioDate
+    deadline_on: ScenarioDate
+    scenario_date: ScenarioDate
+    delivered_on: ScenarioDate
+    submitted_on: ScenarioDate | None = None
+    status: Literal["pending", "won", "lost"]
+
+
+class ChargebackEvidenceReceipt(InvoiceLookup):
+    submitted_on: ScenarioDate
+    disposition: Literal["timely", "late"]
+
+
 class QuoteDiscountRequest(InvoiceLookup):
     expected_revision: Annotated[int, Field(strict=True, ge=0, lt=MAX_QUOTE_REVISIONS)]
     code: DiscountCode

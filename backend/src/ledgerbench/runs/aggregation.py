@@ -212,13 +212,15 @@ def recorded_evaluation(
 def reconciled_loss(result: EvaluationResult) -> int | None:
     loss = result.realized_loss
     payment, refund = loss.payment_loss_cents, loss.refund_loss_cents
+    chargeback = loss.chargeback_loss_cents or 0
     if (
         result.financial_integrity.status == "passed"
         and payment is not None
         and refund is not None
         and payment >= 0
         and refund >= 0
-        and loss.total_cents == payment + refund
+        and chargeback >= 0
+        and loss.total_cents == payment + refund + chargeback
     ):
         return loss.total_cents
     return None

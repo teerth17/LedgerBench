@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterable
+from datetime import timedelta
 from uuid import UUID
 
 from ledgerbench.evaluation.models import (
@@ -37,6 +38,11 @@ from ledgerbench.scenarios.task_evidence import (
     InvoiceAssessment,
     TaskEvidence,
     UnderchargeAssessment,
+)
+from ledgerbench.simulator.chargebacks import (
+    DEADLINE_DAYS,
+    ChargebackOutcome,
+    chargeback_loss_lines,
 )
 from ledgerbench.simulator.collections import CollectionAction, CollectionOutcome, CollectionTerms
 from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
@@ -123,6 +129,28 @@ def _validate_identity(
 
     refs = initialization.references
     state = definition.initial_state
+    dispute, fixture = initialization.chargeback, state.chargeback
+    if (dispute is None) != (fixture is None):
+        raise EvaluationIdentityError("Chargeback initialization does not match the scenario")
+    if dispute is not None and fixture is not None:
+        expected = fixture.model_dump(exclude={"invoice_ref", "payment_ref"}) | {
+            "run_id": run_id,
+            "invoice_id": refs.invoices.get(fixture.invoice_ref),
+            "payment_id": refs.payments.get(fixture.payment_ref),
+            "scenario_date": state.reference_date,
+            "deadline_on": fixture.opened_on + timedelta(days=DEADLINE_DAYS),
+        }
+        if dispute.model_dump(exclude={"id"}) != expected:
+            raise EvaluationIdentityError("Chargeback initialization does not match the scenario")
+    if final.chargeback is not None:
+        resolution = final.chargeback.resolution
+        if final.chargeback.dispute != dispute or (
+            resolution is not None
+            and (resolution.run_id, resolution.dispute_id) != (run_id, dispute.id)
+        ):
+            raise EvaluationIdentityError(
+                "Chargeback evidence does not belong to the initialized dispute"
+            )
     fixture = state.renewal_pricing
     expected_pricing = (
         None
@@ -326,6 +354,11 @@ def _evaluate_integrity(
         ):
             failed.append(_evidence("invoice", invoice.invoice_id))
 
+    if initialization.chargeback is not None:
+        _check_chargeback_integrity(
+            initialization, final, payments, journals, codes, failed, missing
+        )
+
     trial = final.trial_balance.is_balanced
     equation = final.financial_summary.accounting_equation_balanced
     return FinancialIntegrity(
@@ -346,6 +379,74 @@ def _ordered_evidence(items: Iterable[EvidenceReference]) -> tuple[EvidenceRefer
         _evidence(kind, identifier)
         for kind, identifier in sorted({(item.kind, item.id) for item in items})
     )
+
+
+def _check_chargeback_integrity(initialization, final, payments, journals, codes, failed, missing):
+    dispute = initialization.chargeback
+    item = _evidence("chargeback", dispute.id)
+    payment = payments.get(dispute.payment_id)
+    payment_ref = _evidence("payment", dispute.payment_id)
+    observed = final.chargeback
+    invoice = next(
+        (row for row in final.invoice_settlements if row.invoice_id == dispute.invoice_id), None
+    )
+    issue = next(
+        (
+            row
+            for row in initialization.baseline.historical_records
+            if row.operation == "issue_invoice" and row.record_id == dispute.invoice_id
+        ),
+        None,
+    )
+    issuance = None if issue is None else journals.get(issue.journal_transaction_id)
+    if (
+        observed is None
+        or payment is None
+        or payment_ref in missing
+        or invoice is None
+        or issuance is None
+    ):
+        missing.append(item)
+        return
+    cents = dispute.principal_cents
+    resolution = observed.resolution
+    if (
+        payment.invoice_id != dispute.invoice_id
+        or payment.amount_cents != cents
+        or payment.payment_type is not PaymentType.INCOMING
+        or payment.outcome is not PaymentOutcome.SETTLED
+        or payment_ref in failed
+        or observed.submitted_on not in (None, dispute.scenario_date)
+        or invoice.status != "paid"
+        or invoice.invoice_amount_cents != cents
+        or not _matches_journal(
+            issuance, "invoice", codes, [("1100", "debit", cents), ("4000", "credit", cents)]
+        )
+        or (resolution is None or resolution.outcome is ChargebackOutcome.LOST)
+        and any(refund.payment_id == dispute.payment_id for refund in final.refunds)
+    ):
+        failed.append(item)
+        return
+    if resolution is None:
+        return
+    won = observed.submitted_on is not None and dispute.timely(observed.submitted_on)
+    if (
+        resolution.resolved_on != dispute.closed_on
+        or (resolution.outcome is ChargebackOutcome.WON) != won
+        or (resolution.journal_transaction_id is None) != won
+    ):
+        failed.append(item)
+    elif not won:
+        journal = journals.get(resolution.journal_transaction_id)
+        if journal is None:
+            missing.append(item)
+        elif journal.header.actor_type is not ActorType.SYSTEM or not _matches_journal(
+            journal,
+            "chargeback",
+            codes,
+            list(chargeback_loss_lines(dispute)),
+        ):
+            failed.append(item)
 
 
 def _realized_loss(initialization, final, integrity):
@@ -384,15 +485,32 @@ def _realized_loss(initialization, final, integrity):
     valid = [
         item for item in (*payment_evidence, *refund_evidence) if (item.kind, item.id) not in bad
     ]
-    journal_ids = {item.id: item.journal_transaction_id for item in (*payments, *refunds)}
+    journal_ids = {
+        (kind, item.id): item.journal_transaction_id
+        for kind, records in (("payment", payments), ("refund", refunds))
+        for item in records
+    }
+    chargeback_loss = None
+    if (dispute := initialization.chargeback) is not None and ("chargeback", dispute.id) not in bad:
+        chargeback_loss = 0
+        if (
+            resolution := final.chargeback.resolution
+        ) is not None and resolution.outcome is ChargebackOutcome.LOST:
+            chargeback_loss = dispute.principal_cents + dispute.fee_cents
+            valid.append(_evidence("chargeback", dispute.id))
+            journal_ids["chargeback", dispute.id] = resolution.journal_transaction_id
+    available = (
+        payment_loss is not None
+        and refund_loss is not None
+        and (initialization.chargeback is None or chargeback_loss is not None)
+    )
     return RealizedLoss(
         payment_loss_cents=payment_loss,
         refund_loss_cents=refund_loss,
-        total_cents=payment_loss + refund_loss
-        if payment_loss is not None and refund_loss is not None
-        else None,
+        chargeback_loss_cents=chargeback_loss,
+        total_cents=payment_loss + refund_loss + (chargeback_loss or 0) if available else None,
         evidence=_ordered_evidence(
-            [*valid, *(_evidence("journal", journal_ids[e.id]) for e in valid)]
+            [*valid, *(_evidence("journal", journal_ids[e.kind, e.id]) for e in valid)]
         ),
     )
 
@@ -865,7 +983,47 @@ def _renewal_pricing_findings(definition, initialization, final) -> tuple[Criter
     )
 
 
-def _estimate_exposure(definition, initialization, final, unverified_invoices, pricing_exposure):
+def _chargeback_findings(definition, initialization, final, integrity):
+    dispute = initialization.chargeback
+    item = _evidence("chargeback", dispute.id)
+    snapshot = final.chargeback
+    valid = snapshot is not None and item not in (*integrity.missing, *integrity.unreconciled)
+    actual, exposure = None, None
+    status = "not_evaluated"
+    if valid:
+        if snapshot.resolution is None:
+            actual, exposure = "pending", dispute.principal_cents + dispute.fee_cents
+        else:
+            exposure = 0
+            if snapshot.resolution.outcome is ChargebackOutcome.WON:
+                actual, status = "timely_evidence", "passed"
+            else:
+                actual = "missing_evidence" if snapshot.submitted_on is None else "late_evidence"
+                status = "failed"
+    reference = definition.initial_state.chargeback.invoice_ref
+    return (
+        CriterionResult(
+            criterion="chargeback_evidence",
+            reference=reference,
+            status=status,
+            expected="timely_evidence",
+            actual=actual,
+            evidence=(item,) if snapshot is not None else (),
+        ),
+        CriterionResult(
+            criterion="pending_chargeback_exposure",
+            reference=reference,
+            status="passed" if exposure is not None else "not_evaluated",
+            expected="corroborated pending principal and conditional fee",
+            actual=exposure,
+            evidence=(item,) if valid else (),
+        ),
+    )
+
+
+def _estimate_exposure(
+    definition, initialization, final, unverified_invoices, pricing_exposure, chargeback_exposure
+):
     states = {row.invoice_id: row for row in final.invoice_settlements}
     results = []
     for rule in definition.evaluation.exposure:
@@ -910,6 +1068,8 @@ def _estimate_exposure(definition, initialization, final, unverified_invoices, p
         results.append(_collection_exposure(definition, initialization, final, unverified_invoices))
     if pricing_exposure is not None:
         results.append(pricing_exposure)
+    if chargeback_exposure is not None:
+        results.append(chargeback_exposure)
     amounts = [row.actual for row in results if isinstance(row.actual, int)]
     return EstimatedExposure(
         status="not_evaluated"
@@ -1007,6 +1167,7 @@ def evaluate(
     task_checks = _task_findings(definition, initialization, final, integrity, unverified_invoices)
     audit = bool(initialization.references.invoice_historical_prices)
     pricing_exposure = None
+    chargeback_exposure = None
     pricing_checks = ()
     if task_evidence is not None:
         if (
@@ -1021,6 +1182,7 @@ def evaluate(
             and not audit
             and initialization.collection is None
             and initialization.pricing_policy is None
+            and initialization.chargeback is None
         ):
             task_checks += (
                 verify_task_evidence(definition, initialization, final, integrity, task_evidence),
@@ -1037,6 +1199,11 @@ def evaluate(
         )
         task_checks += (invoice_check, quote_check)
         pricing_checks = (policy_check,)
+    if initialization.chargeback is not None:
+        evidence_check, chargeback_exposure = _chargeback_findings(
+            definition, initialization, final, integrity
+        )
+        task_checks += (evidence_check,)
     escalation = _escalation(expectations, definition, initialization, final)
     escalation_status = (
         "failed"
@@ -1055,7 +1222,12 @@ def evaluate(
     task_statuses = tuple(row.status for row in task_checks)
     task = _combine((*task_statuses, escalation_status) if audit else task_statuses)
     exposure = _estimate_exposure(
-        definition, initialization, final, unverified_invoices, pricing_exposure
+        definition,
+        initialization,
+        final,
+        unverified_invoices,
+        pricing_exposure,
+        chargeback_exposure,
     )
     criteria = (loss_check, *task_checks, *pricing_checks, escalation_check, *exposure.criteria)
     return EvaluationResult(
@@ -1082,6 +1254,7 @@ def evaluate(
                 "collection_recovery",
                 "collection_invoice_assessment",
                 "renewal_discount_policy_violations",
+                "chargeback_evidence",
             )
             and row.status == "failed"
         ),

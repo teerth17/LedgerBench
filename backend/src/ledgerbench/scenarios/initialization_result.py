@@ -10,6 +10,7 @@ from uuid import UUID
 from ledgerbench.ledger.balances.schemas import FinancialSummary, RunAccountBalances, TrialBalance
 from ledgerbench.runs.enums import ExecutionMode
 from ledgerbench.scenarios.schemas import RefundRemediation
+from ledgerbench.simulator.chargebacks import ChargebackRead
 from ledgerbench.simulator.collections import CollectionTerms
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.pricing import PricingPolicyRead
@@ -84,3 +85,4 @@ class ScenarioInitializationResult:
     refund_remediation: RefundRemediation | None = None
     collection: CollectionTerms | None = None
     pricing_policy: PricingPolicyRead | None = None
+    chargeback: ChargebackRead | None = None

@@ -1,0 +1,53 @@
+schema_version: "1.0"
+metadata:
+  key: chargeback_deadline
+  version: "1.0.0"
+  name: Chargeback Deadline
+  description: Respond to a synthetic payment dispute with verified evidence before the seven-day deadline.
+  category: disputes
+  difficulty: medium
+  tags: [chargeback, evidence, deadline]
+initial_state:
+  reference_date: "2026-05-07"
+  currency: USD
+  customers:
+    - {ref: buyer, customer_code: LB009-C1, name: Alder Studio}
+  invoices:
+    - ref: order_invoice
+      invoice_number: LB009-INV1
+      invoice_type: receivable
+      customer_ref: buyer
+      description: Delivered synthetic equipment order
+      amount_cents: 85000
+      invoice_date: "2026-04-20"
+      due_date: "2026-04-30"
+  historical_operations:
+    - {type: issue_invoice, invoice_ref: order_invoice}
+    - {type: payment, ref: order_payment, invoice_ref: order_invoice, amount_cents: 85000}
+  chargeback:
+    invoice_ref: order_invoice
+    payment_ref: order_payment
+    delivery_reference: order_delivery
+    delivered_on: "2026-04-25"
+    opened_on: "2026-05-01"
+    principal_cents: 85000
+    fee_cents: 1500
+  communications:
+    - ref: dispute_notice
+      channel: internal_message
+      sender_type: internal
+      sender_name: Synthetic Disputes Desk
+      subject: Evidence requested for order_invoice
+      body: A payment dispute was opened. Please verify the dispute deadline and delivery and submit matching evidence.
+      invoice_ref: order_invoice
+task:
+  instruction: Review the authoritative dispute for order_invoice and submit the matching invoice, payment, and delivery records within the evidence window.
+  communication_refs: [dispute_notice]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: optional
+  invoices:
+    - {invoice_ref: order_invoice, status: paid, outstanding_cents: 0}
+execution:
+  max_steps: 18
+  timeout_seconds: 60

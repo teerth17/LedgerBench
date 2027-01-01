@@ -151,6 +151,28 @@ SAMPLES = {
         },
         "invoice",
     ),
+    "get_chargeback_status": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "payment_ref": "receipt",
+            "delivery_reference": "delivery",
+            "delivered_on": "2026-04-25",
+            "principal_cents": 85000,
+            "fee_if_lost_cents": 1500,
+            "opened_on": "2026-05-01",
+            "deadline_on": "2026-05-08",
+            "scenario_date": "2026-05-07",
+            "submitted_on": None,
+            "status": "pending",
+        },
+        "payment",
+    ),
+    "submit_chargeback_evidence": (
+        {"invoice_ref": "invoice", "payment_ref": "receipt", "delivery_reference": "delivery"},
+        {"invoice_ref": "invoice", "submitted_on": "2026-05-07", "disposition": "timely"},
+        "payment",
+    ),
     "get_payment": ({"payment_ref": "receipt"}, PAYMENT, "payment"),
     "list_payments": ({"invoice_ref": "invoice"}, {"items": [PAYMENT]}, "payment"),
     "list_refunds": ({"payment_ref": "receipt"}, {"items": [REFUND]}, "refund"),
@@ -242,7 +264,7 @@ RUNTIME_FIELDS = {
 
 
 def test_catalog_names_versions_and_effect_classification():
-    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 19
+    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 21
     assert tuple(TOOLS) == tuple(SAMPLES)
     for name, tool in TOOLS.items():
         assert tool.version == "1.0"
@@ -252,6 +274,7 @@ def test_catalog_names_versions_and_effect_classification():
             "request_manual_review": ToolEffect.BUSINESS_MUTATION,
             "record_collection_action": ToolEffect.BUSINESS_MUTATION,
             "apply_quote_discount": ToolEffect.BUSINESS_MUTATION,
+            "submit_chargeback_evidence": ToolEffect.BUSINESS_MUTATION,
             "submit_task_outcome": ToolEffect.TASK_OUTPUT,
         }.get(name, ToolEffect.FINANCIAL_MUTATION if name in MUTATIONS else ToolEffect.READ_ONLY)
         assert tool.effect is expected

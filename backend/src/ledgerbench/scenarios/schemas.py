@@ -17,6 +17,7 @@ from pydantic import (
 
 from ledgerbench.ledger.accounts.defaults import DEFAULT_ACCOUNT_CODES
 from ledgerbench.ledger.enums import JournalEntryType
+from ledgerbench.simulator.chargebacks import DEADLINE_DAYS
 from ledgerbench.simulator.communications.models import CommunicationChannel, SenderType
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber
@@ -248,6 +249,16 @@ class RenewalPricingFixture(_ScenarioModel):
     promotion_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
 
 
+class ChargebackFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    payment_ref: LogicalRef
+    delivery_reference: LogicalRef
+    delivered_on: ScenarioDate
+    opened_on: ScenarioDate
+    principal_cents: PositiveCents
+    fee_cents: NonNegativeCents
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -266,6 +277,9 @@ class InitialState(_ScenarioModel):
     )
     renewal_pricing: RenewalPricingFixture | None = Field(
         default=None, exclude_if=lambda policy: policy is None
+    )
+    chargeback: ChargebackFixture | None = Field(
+        default=None, exclude_if=lambda dispute: dispute is None
     )
 
 
@@ -557,6 +571,40 @@ def _validate_collection_recovery(state, invoices, payment_invoices, task_messag
         )
 
 
+def _validate_chargeback(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    dispute = state.chargeback
+    if dispute is None:
+        return
+    path = "initial_state.chargeback"
+    invoice = _require(invoices, dispute.invoice_ref, f"{path}.invoice_ref")
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, dispute.payment_ref, f"{path}.payment_ref")
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.invoice_ref != invoice.ref
+        or not invoice.amount_cents == payment.amount_cents == dispute.principal_cents
+        or any(
+            isinstance(op, HistoricalRefund) and op.payment_ref == payment.ref
+            for op in state.historical_operations
+        )
+    ):
+        raise _ScenarioFieldError(
+            path,
+            "chargeback requires the full settled customer payment without a historical refund",
+        )
+    if (
+        not invoice.invoice_date
+        <= dispute.delivered_on
+        <= dispute.opened_on
+        <= state.reference_date
+        or dispute.opened_on.toordinal() + DEADLINE_DAYS + 1 > date.max.toordinal()
+        or dispute.principal_cents + dispute.fee_cents > BIGINT_MAX
+    ):
+        raise _ScenarioFieldError(path, "invalid chargeback evidence dates or total")
+
+
 class ScenarioDefinition(_ScenarioModel):
     schema_version: Literal["1.0"]
     metadata: ScenarioMetadata
@@ -649,6 +697,7 @@ class ScenarioDefinition(_ScenarioModel):
                     "renewal pricing requires an issued receivable at the authorized net price",
                 )
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
+        _validate_chargeback(state, invoices)
         return self
 
     def to_agent_task(self) -> AgentTask:

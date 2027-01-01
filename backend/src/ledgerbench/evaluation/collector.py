@@ -12,6 +12,7 @@ from ledgerbench.runs.exceptions import BenchmarkRunNotFoundError
 from ledgerbench.runs.models import BenchmarkRun
 from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
+from ledgerbench.simulator.chargebacks import read_chargeback
 from ledgerbench.simulator.collections import read_collection_events
 from ledgerbench.simulator.invoices.models import Invoice
 from ledgerbench.simulator.invoices.service import InvoiceService
@@ -77,6 +78,16 @@ def _read_final_state(
     )
     if initialization.baseline.opening_journal_id is not None:
         journal_ids.add(initialization.baseline.opening_journal_id)
+    dispute = initialization.chargeback
+    chargeback = (
+        read_chargeback(session, run_id, dispute.invoice_id) if dispute is not None else None
+    )
+    if (
+        chargeback is not None
+        and chargeback.resolution is not None
+        and chargeback.resolution.journal_transaction_id is not None
+    ):
+        journal_ids.add(chargeback.resolution.journal_transaction_id)
     journal_repository = JournalRepository(session)
     journals = tuple(
         JournalEvidence(
@@ -118,4 +129,5 @@ def _read_final_state(
         quote_discounts=read_quote_discounts(session, run_id, pricing.invoice_id)
         if pricing is not None
         else (),
+        chargeback=chargeback,
     )

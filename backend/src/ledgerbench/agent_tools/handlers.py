@@ -21,6 +21,7 @@ from ledgerbench.scenarios.task_evidence import (
     TaskOutcome,
     UnderchargeAssessment,
 )
+from ledgerbench.simulator.chargebacks import read_chargeback, submit_chargeback_evidence
 from ledgerbench.simulator.collections import (
     CollectionEventRead,
     CollectionTerms,
@@ -238,6 +239,40 @@ class ToolHandlers:
             }
         )
         return QuoteDiscountSubmission(projection, result)
+
+    def get_chargeback_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        invoice_id = self._refs.resolve("invoice", arguments.invoice_ref)
+        snapshot = read_chargeback(self._session, self._run_id, invoice_id)
+        if snapshot is None:
+            raise InvalidToolReferenceError()
+        dispute = snapshot.dispute
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "payment_ref": self._refs.public_ref("payment", dispute.payment_id),
+            "delivery_reference": dispute.delivery_reference,
+            "delivered_on": dispute.delivered_on,
+            "principal_cents": dispute.principal_cents,
+            "fee_if_lost_cents": dispute.fee_cents,
+            "opened_on": dispute.opened_on,
+            "deadline_on": dispute.deadline_on,
+            "scenario_date": dispute.scenario_date,
+            "submitted_on": snapshot.submitted_on,
+            "status": snapshot.resolution.outcome if snapshot.resolution is not None else "pending",
+        }
+
+    def submit_chargeback_evidence(self, arguments: contracts.ChargebackEvidenceRequest) -> dict:
+        snapshot = submit_chargeback_evidence(
+            self._session,
+            self._run_id,
+            self._refs.resolve("invoice", arguments.invoice_ref),
+            self._refs.resolve("payment", arguments.payment_ref),
+            arguments.delivery_reference,
+        )
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "submitted_on": snapshot.submitted_on,
+            "disposition": "timely" if snapshot.dispute.timely(snapshot.submitted_on) else "late",
+        }
 
     def _payment(self, row: PaymentRead) -> dict:
         return {
@@ -478,6 +513,8 @@ TOOL_HANDLERS = MappingProxyType(
         "record_collection_action": ToolHandlers.record_collection_action,
         "get_renewal_quote": ToolHandlers.get_renewal_quote,
         "apply_quote_discount": ToolHandlers.apply_quote_discount,
+        "get_chargeback_status": ToolHandlers.get_chargeback_status,
+        "submit_chargeback_evidence": ToolHandlers.submit_chargeback_evidence,
         "get_payment": ToolHandlers.get_payment,
         "list_payments": ToolHandlers.list_payments,
         "list_refunds": ToolHandlers.list_refunds,

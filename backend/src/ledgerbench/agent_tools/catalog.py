@@ -131,6 +131,22 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         contracts.QuoteDiscountReceipt,
     ),
     ToolDefinition(
+        "get_chargeback_status",
+        "Read the trusted scenario date, deadline, and matching synthetic evidence references for an invoice dispute.",
+        ToolCategory.PAYMENT,
+        ToolEffect.READ_ONLY,
+        contracts.InvoiceLookup,
+        contracts.ChargebackStatus,
+    ),
+    ToolDefinition(
+        "submit_chargeback_evidence",
+        "Record the matching invoice, payment, and delivery evidence for a synthetic dispute.",
+        ToolCategory.PAYMENT,
+        ToolEffect.BUSINESS_MUTATION,
+        contracts.ChargebackEvidenceRequest,
+        contracts.ChargebackEvidenceReceipt,
+    ),
+    ToolDefinition(
         "get_payment",
         "Read a recorded synthetic payment and its outcome.",
         ToolCategory.PAYMENT,

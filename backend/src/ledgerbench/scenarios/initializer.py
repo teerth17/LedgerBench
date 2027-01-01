@@ -1,6 +1,7 @@
 """Initialize one queued run from a validated scenario using domain services."""
 
 from collections.abc import Mapping
+from datetime import timedelta
 from types import MappingProxyType
 from uuid import UUID
 
@@ -24,6 +25,7 @@ from ledgerbench.scenarios.initialization_result import (
 )
 from ledgerbench.scenarios.loader import LoadedScenario
 from ledgerbench.scenarios.schemas import HistoricalPayment, InitialState, IssueInvoice
+from ledgerbench.simulator.chargebacks import DEADLINE_DAYS, ChargebackDispute, ChargebackRead
 from ledgerbench.simulator.collections import (
     CollectionAction,
     CollectionTerms,
@@ -120,7 +122,6 @@ class ScenarioStateInitializer:
                     }
                 ),
             )
-            baseline = self._capture_baseline(references, opening_id, history)
             collection = None
             if (case := state.collection_recovery) is not None:
                 collection = CollectionTerms(
@@ -148,6 +149,24 @@ class ScenarioStateInitializer:
                 self._session.add(row)
                 self._session.flush()
                 pricing_policy = PricingPolicyRead.model_validate(row)
+            chargeback = None
+            if (terms := state.chargeback) is not None:
+                dispute = ChargebackDispute(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    payment_id=payments[terms.payment_ref],
+                    delivery_reference=terms.delivery_reference,
+                    delivered_on=terms.delivered_on,
+                    opened_on=terms.opened_on,
+                    deadline_on=terms.opened_on + timedelta(days=DEADLINE_DAYS),
+                    scenario_date=state.reference_date,
+                    principal_cents=terms.principal_cents,
+                    fee_cents=terms.fee_cents,
+                )
+                self._session.add(dispute)
+                self._session.flush()
+                chargeback = ChargebackRead.model_validate(dispute)
+            baseline = self._capture_baseline(references, opening_id, history)
             self._runs.transition(run_id, RunStatus.RUNNING)
             return ScenarioInitializationResult(
                 run_id=run_id,
@@ -162,6 +181,7 @@ class ScenarioStateInitializer:
                 refund_remediation=state.refund_remediation,
                 collection=collection,
                 pricing_policy=pricing_policy,
+                chargeback=chargeback,
             )
 
     def _post_opening(

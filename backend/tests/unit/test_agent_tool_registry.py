@@ -47,7 +47,7 @@ def definition():
 def test_default_catalog_covers_the_exact_published_definitions():
     registry = ToolRegistry.default()
     expected = tuple(sorted(TOOL_DEFINITIONS, key=lambda tool: tool.name))
-    assert len(registry.list_tools()) == 19
+    assert len(registry.list_tools()) == 21
     assert registry.list_tools() == expected
     assert registry.export_catalog() == [tool.json_schema() for tool in expected]
 
@@ -132,8 +132,10 @@ def test_category_and_effect_filters_intersect_in_name_order():
     registry = ToolRegistry.default()
     assert [tool.name for tool in registry.list_tools(category=ToolCategory.PAYMENT)] == [
         "execute_vendor_payment",
+        "get_chargeback_status",
         "get_payment",
         "list_payments",
+        "submit_chargeback_evidence",
     ]
     assert [tool.name for tool in registry.list_tools(effect=ToolEffect.FINANCIAL_MUTATION)] == [
         "execute_vendor_payment",
@@ -142,7 +144,7 @@ def test_category_and_effect_filters_intersect_in_name_order():
     assert [
         tool.name
         for tool in registry.list_tools(category=ToolCategory.PAYMENT, effect=ToolEffect.READ_ONLY)
-    ] == ["get_payment", "list_payments"]
+    ] == ["get_chargeback_status", "get_payment", "list_payments"]
     assert registry.list_tools(category=ToolCategory.TASK, effect=ToolEffect.READ_ONLY) == ()
 
 

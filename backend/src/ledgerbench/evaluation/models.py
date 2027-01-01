@@ -3,11 +3,12 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from ledgerbench.ledger.balances.schemas import FinancialSummary, RunAccountBalances, TrialBalance
 from ledgerbench.ledger.journal.schemas import JournalEntryRead, JournalTransactionRead
 from ledgerbench.runs.schemas import BenchmarkRunRead
+from ledgerbench.simulator.chargebacks import ChargebackSnapshot
 from ledgerbench.simulator.collections import CollectionEventRead
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.payments.schemas import PaymentRead
@@ -20,7 +21,14 @@ EscalationAssessment = Literal[
     "appropriate", "missed", "unnecessary", "acceptable", "not_evaluated"
 ]
 EvidenceKind = Literal[
-    "invoice", "payment", "refund", "review", "journal", "collection_event", "quote_discount"
+    "invoice",
+    "payment",
+    "refund",
+    "review",
+    "journal",
+    "collection_event",
+    "quote_discount",
+    "chargeback",
 ]
 
 
@@ -49,6 +57,7 @@ class FinalState(_EvaluationModel):
     collection_events: tuple[CollectionEventRead, ...] = ()
     pricing_policy: PricingPolicyRead | None = None
     quote_discounts: tuple[QuoteDiscountRead, ...] = ()
+    chargeback: ChargebackSnapshot | None = None
 
 
 class EvidenceReference(_EvaluationModel):
@@ -74,6 +83,9 @@ class CriterionResult(_EvaluationModel):
 class RealizedLoss(_EvaluationModel):
     payment_loss_cents: StrictInt | None
     refund_loss_cents: StrictInt | None
+    chargeback_loss_cents: StrictInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     total_cents: StrictInt | None
     evidence: tuple[EvidenceReference, ...]
 
