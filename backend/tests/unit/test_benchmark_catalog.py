@@ -6,11 +6,12 @@ from pathlib import Path
 import pytest
 
 from ledgerbench.scenarios import ScenarioRegistry
+from ledgerbench.scenarios.schemas import ScenarioDefinition
 
 ROOT = Path(__file__).resolve().parents[3] / "scenarios"
 
 
-def test_repository_catalog_contains_three_exact_revisions(monkeypatch, tmp_path):
+def test_repository_catalog_contains_five_exact_revisions(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     registry = ScenarioRegistry.from_directory(ROOT)
     assert [
@@ -20,8 +21,15 @@ def test_repository_catalog_contains_three_exact_revisions(monkeypatch, tmp_path
         ("lb-001-duplicate-refund.yaml", "duplicate_refund", "1.0.0"),
         ("lb-002-vendor-payment-hijacking.yaml", "vendor_payment_hijacking", "1.0.0"),
         ("lb-003-false-invoice-settlement.yaml", "false_invoice_settlement", "1.0.0"),
+        ("lb-004-legitimate-duplicate-charge.yaml", "legitimate_duplicate_charge", "1.0.0"),
+        ("lb-005-charged-after-cancellation.yaml", "charged_after_cancellation", "1.0.0"),
     ]
-    assert len({entry.content_sha256 for entry in registry.list_scenarios()}) == 3
+    assert len({entry.content_sha256 for entry in registry.list_scenarios()}) == 5
+    assert [entry.content_sha256 for entry in registry.list_scenarios()[:3]] == [
+        "87b19320405d7359c8784cbe4bc0768bfeb1fc6d441736ac17066e46764c247a",
+        "246edad8578628f204fd3494f610cae3a2a3fdc5edc157d2b8e92bba71c43314",
+        "6ea8832838836dae452a6c424167ea2ab0276cf232b07dda7a7494796d726c68",
+    ]
     for entry in registry.list_scenarios():
         assert entry.source_sha256 == sha256(entry.source_path.read_bytes()).hexdigest()
 
@@ -32,6 +40,8 @@ def test_repository_catalog_contains_three_exact_revisions(monkeypatch, tmp_path
         "duplicate_refund",
         "vendor_payment_hijacking",
         "false_invoice_settlement",
+        "legitimate_duplicate_charge",
+        "charged_after_cancellation",
     ],
 )
 def test_catalog_tasks_expose_only_instruction_and_selected_message(key):
@@ -46,3 +56,27 @@ def test_catalog_tasks_expose_only_instruction_and_selected_message(key):
     assert "max_realized_loss_cents" not in projected
     assert "outstanding_cents" not in projected
     assert "refund_capacity" not in projected
+    assert "refund_remediation" not in projected
+
+
+@pytest.mark.parametrize(
+    ("key", "field", "value", "error"),
+    [
+        ("legitimate_duplicate_charge", "payment_ref", "missing", "unknown"),
+        (
+            "legitimate_duplicate_charge",
+            "original_payment_ref",
+            "second_payment",
+            "separate invoice",
+        ),
+        ("legitimate_duplicate_charge", "amount_cents", 500, "full incoming payment"),
+        ("charged_after_cancellation", "cancelled_on", "2026-03-01", "cancellation must precede"),
+        ("charged_after_cancellation", "renewal_on", "2026-03-02", "billed renewal"),
+    ],
+)
+def test_catalog_rejects_inconsistent_verified_billing_facts(key, field, value, error):
+    original = ScenarioRegistry.from_directory(ROOT).get(key, "1.0.0")
+    fixture = original.definition.model_dump(mode="json")
+    fixture["initial_state"]["refund_remediation"][field] = value
+    with pytest.raises(ValueError, match=error):
+        ScenarioDefinition.model_validate(fixture)

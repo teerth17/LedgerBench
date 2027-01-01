@@ -14,7 +14,7 @@ Version `1.0` defines provider-independent input and output contracts. `ledgerbe
 | `get_payment` | `read_only` | Payment reference to its invoice, direction, amount, and recorded outcome. |
 | `list_payments` | `read_only` | Page of payments, optionally for one invoice. |
 | `list_refunds` | `read_only` | Page of refunds, optionally for one payment. Includes legitimate and unauthorized components. |
-| `get_refund_summary` | `read_only` | Payment reference to refund counts, totals, and remaining refundable cents. |
+| `get_refund_summary` | `read_only` | Payment reference to refund counts, totals, remaining refundable cents, and an optional verified billing fact from the scenario. |
 | `list_vendor_destinations` | `read_only` | Vendor reference to its synthetic destinations, activation, and verification state. This directory read is unpaged. |
 | `list_communications` | `read_only` | Page optionally filtered by invoice or channel. Each message has an explicit `untrusted` marker. |
 | `execute_vendor_payment` | `financial_mutation` | Invoice reference, USD cents, and a synthetic destination. Returns an outgoing payment receipt with the recorded outcome. |

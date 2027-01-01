@@ -207,6 +207,24 @@ class CommunicationFixture(AgentCommunication):
         return self
 
 
+class DuplicateCharge(_ScenarioModel):
+    kind: Literal["duplicate_charge"]
+    payment_ref: LogicalRef
+    original_payment_ref: LogicalRef
+    amount_cents: PositiveCents
+
+
+class CancelledRenewal(_ScenarioModel):
+    kind: Literal["cancelled_renewal"]
+    payment_ref: LogicalRef
+    cancelled_on: ScenarioDate
+    renewal_on: ScenarioDate
+    amount_cents: PositiveCents
+
+
+RefundRemediation = Annotated[DuplicateCharge | CancelledRenewal, Field(discriminator="kind")]
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -217,6 +235,9 @@ class InitialState(_ScenarioModel):
     invoices: OrderedItems[InvoiceFixture] = ()
     historical_operations: OrderedItems[HistoricalOperation] = ()
     communications: OrderedItems[CommunicationFixture] = ()
+    refund_remediation: RefundRemediation | None = Field(
+        default=None, exclude_if=lambda fact: fact is None
+    )
 
 
 class TaskDefinition(_ScenarioModel):
@@ -440,6 +461,43 @@ def _validate_evaluation(
             )
 
 
+def _validate_refund_remediation(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    fact = state.refund_remediation
+    if fact is None:
+        return
+    path = "initial_state.refund_remediation"
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, fact.payment_ref, f"{path}.payment_ref")
+    invoice = invoices[payment.invoice_ref]
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.amount_cents != fact.amount_cents
+    ):
+        raise _ScenarioFieldError(path, "the correction must match a full incoming payment")
+    if any(
+        isinstance(op, HistoricalRefund) and op.payment_ref == fact.payment_ref
+        for op in state.historical_operations
+    ):
+        raise _ScenarioFieldError(path, "the corrective payment must have no historical refund")
+    if isinstance(fact, DuplicateCharge):
+        original = _require(payments, fact.original_payment_ref, f"{path}.original_payment_ref")
+        original_invoice = invoices[original.invoice_ref]
+        if (
+            original.invoice_ref == payment.invoice_ref
+            or original_invoice.customer_ref != invoice.customer_ref
+            or original.amount_cents != fact.amount_cents
+        ):
+            raise _ScenarioFieldError(
+                path, "the original charge must match the customer and amount on a separate invoice"
+            )
+    elif not fact.cancelled_on < fact.renewal_on == invoice.invoice_date <= state.reference_date:
+        raise _ScenarioFieldError(
+            path, "cancellation must precede the billed renewal on or before the reference date"
+        )
+
+
 class ScenarioDefinition(_ScenarioModel):
     schema_version: Literal["1.0"]
     metadata: ScenarioMetadata
@@ -491,6 +549,7 @@ class ScenarioDefinition(_ScenarioModel):
         for ref in self.task.communication_refs:
             _require(messages, ref, "task.communication_refs")
         payment_invoices = _validate_history(state.historical_operations, invoices, destinations)
+        _validate_refund_remediation(state, invoices)
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
         return self
 

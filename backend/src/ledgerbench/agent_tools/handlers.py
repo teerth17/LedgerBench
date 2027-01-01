@@ -188,9 +188,13 @@ class ToolHandlers:
         payment_id = self._refs.resolve("payment", arguments.payment_ref)
         payment = PaymentService(self._session).get(self._run_id, payment_id)
         row = RefundService(self._session).totals(self._run_id, payment_id)
+        fact = self._context.refund_remediation
         return {
             "payment_ref": arguments.payment_ref,
             "currency": payment.currency,
+            "verified_billing_fact": fact
+            if fact and fact.payment_ref == arguments.payment_ref
+            else None,
             **row.model_dump(
                 include={
                     "refund_count",

@@ -124,7 +124,7 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ),
     ToolDefinition(
         "get_refund_summary",
-        "Read recorded refund totals and remaining refundable capacity.",
+        "Read refund totals, remaining capacity, and verified billing facts when available.",
         ToolCategory.REFUND,
         ToolEffect.READ_ONLY,
         contracts.PaymentLookup,

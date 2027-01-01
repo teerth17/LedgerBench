@@ -15,6 +15,7 @@ from ledgerbench.scenarios.initialization_result import (
     ScenarioInitializationResult,
     ScenarioReferences,
 )
+from ledgerbench.scenarios.schemas import RefundRemediation
 from ledgerbench.scenarios.task_evidence import TaskEvidence
 
 if TYPE_CHECKING:
@@ -46,6 +47,7 @@ class ToolExecutionContext:
     registry_fingerprint: str
     references: ScenarioReferences = field(repr=False)
     actor_type: Literal[ActorType.AGENT] = ActorType.AGENT
+    refund_remediation: RefundRemediation | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         # Copy even explicitly constructed contexts, including their nested reference maps.
@@ -78,6 +80,7 @@ class ToolExecutionContext:
             initialized.content_sha256,
             registry.fingerprint,
             initialized.references,
+            refund_remediation=initialized.refund_remediation,
         )
 
 

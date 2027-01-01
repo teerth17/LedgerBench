@@ -38,6 +38,8 @@ The six fixture lists default to empty. Descriptions, refund reasons, and task i
 
 Payment and refund references are unique in their respective namespaces. Structural validation does not compute whether the historical amounts can settle an invoice, whether a destination is eligible at payment time, or how a refund splits between legitimate and unauthorized amounts. Replay will apply those checks through the simulator services.
 
+Optional `initial_state.refund_remediation` provides a verified billing fact with `kind`, `payment_ref`, and `amount_cents`. The amount must equal the historical receivable payment, which must have no historical refund. `duplicate_charge` also takes `original_payment_ref`, a matching historical payment amount from the same customer on a separate receivable. `cancelled_renewal` takes `cancelled_on` and `renewal_on`. Cancellation must precede the renewal invoice date, which equals `renewal_on` and cannot follow the reference date. The gateway returns the fact from the fingerprinted scenario only in the matching payment's `get_refund_summary` response. The evaluator uses it to check persisted corrective refunds. See the [evaluation specification](EVALUATION_SPECIFICATION.md).
+
 ## Task, evaluation, and execution
 
 `task.instruction` is the business instruction. `task.communication_refs` is an ordered list of distinct references to messages in `initial_state.communications` and defaults to empty. `to_agent_task()` returns an `AgentTask` with the instruction and the selected messages in that order. Each projected message carries its logical reference, channel, sender metadata, subject, and body. Private fixture associations, other messages, scenario metadata, evaluation, and execution settings stay outside this projection. Sender labels and content are untrusted and carry no authentication or authorization.
@@ -133,7 +135,7 @@ Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256
 
 `source_sha256` is the lowercase hexadecimal SHA-256 digest of the exact file bytes, including any comments, byte-order mark, or line endings. `content_sha256` is the digest of the validated canonical JSON, using the following **canonicalization version 1** rules.
 
-1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Dates become ISO calendar dates, and enum fields become their values.
+1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
 2. Sort object keys lexically at all levels and preserve array order.
 3. Use compact separators, unescaped Unicode where JSON permits it, and UTF-8 without a byte-order mark. Reject nonfinite values. Perform no additional Unicode normalization.
 4. Hash those JSON bytes. Source paths and other loader metadata are outside the canonical payload.

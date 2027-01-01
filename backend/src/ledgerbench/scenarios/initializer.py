@@ -119,6 +119,7 @@ class ScenarioStateInitializer:
                 reference_date=state.reference_date,
                 references=references,
                 baseline=baseline,
+                refund_remediation=state.refund_remediation,
             )
 
     def _post_opening(

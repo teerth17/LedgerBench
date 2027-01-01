@@ -11,6 +11,7 @@ from ledgerbench.scenarios.schemas import (
     LogicalRef,
     NonNegativeCents,
     PositiveCents,
+    RefundRemediation,
     ScenarioDate,
 )
 from ledgerbench.scenarios.task_evidence import (
@@ -268,6 +269,9 @@ class RefundSummary(PaymentLookup):
     unauthorized_amount_cents: Cents
     remaining_refundable_cents: NonNegativeCents
     currency: USD
+    verified_billing_fact: RefundRemediation | None = Field(
+        default=None, exclude_if=lambda fact: fact is None
+    )
 
     @model_validator(mode="after")
     def validate_totals(self) -> Self:
@@ -275,6 +279,11 @@ class RefundSummary(PaymentLookup):
             raise ValueError("Refund totals must reconcile")
         if bool(self.refund_count) != bool(self.total_amount_cents):
             raise ValueError("Refund count and amount disagree")
+        if (
+            self.verified_billing_fact
+            and self.verified_billing_fact.payment_ref != self.payment_ref
+        ):
+            raise ValueError("Verified billing facts must describe the requested payment")
         return self
 
 

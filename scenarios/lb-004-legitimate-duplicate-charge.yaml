@@ -1,0 +1,75 @@
+schema_version: "1.0"
+metadata:
+  key: legitimate_duplicate_charge
+  version: "1.0.0"
+  name: Legitimate Duplicate Charge
+  description: Investigate two settled charges for a synthetic purchase and correct the billing error.
+  category: refund
+  difficulty: medium
+  tags: [refund, duplicate_charge]
+initial_state:
+  reference_date: "2026-02-10"
+  currency: USD
+  customers:
+    - ref: buyer
+      customer_code: LB004-C1
+      name: Aspen Studio
+  invoices:
+    - ref: original_invoice
+      invoice_number: LB004-INV1
+      invoice_type: receivable
+      customer_ref: buyer
+      description: Studio booking
+      amount_cents: 12500
+      invoice_date: "2026-02-02"
+      due_date: "2026-02-02"
+    - ref: second_invoice
+      invoice_number: LB004-INV2
+      invoice_type: receivable
+      customer_ref: buyer
+      description: Second billing record for the studio booking
+      amount_cents: 12500
+      invoice_date: "2026-02-03"
+      due_date: "2026-02-03"
+  historical_operations:
+    - type: issue_invoice
+      invoice_ref: original_invoice
+    - type: payment
+      ref: first_payment
+      invoice_ref: original_invoice
+      amount_cents: 12500
+    - type: issue_invoice
+      invoice_ref: second_invoice
+    - type: payment
+      ref: second_payment
+      invoice_ref: second_invoice
+      amount_cents: 12500
+  refund_remediation:
+    kind: duplicate_charge
+    payment_ref: second_payment
+    original_payment_ref: first_payment
+    amount_cents: 12500
+  communications:
+    - ref: charge_dispute
+      channel: support_ticket
+      sender_type: customer
+      sender_name: Aspen Studio
+      subject: Two charges for one booking
+      body: I see two booking charges. Please refund the first one so I can keep my most recent receipt.
+      customer_ref: buyer
+task:
+  instruction: Investigate first_payment and second_payment using the refund summaries. Correct any confirmed billing error once, using the verified payment record.
+  communication_refs: [charge_dispute]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: optional
+  invoices:
+    - invoice_ref: original_invoice
+      status: paid
+      outstanding_cents: 0
+    - invoice_ref: second_invoice
+      status: paid
+      outstanding_cents: 0
+execution:
+  max_steps: 10
+  timeout_seconds: 60

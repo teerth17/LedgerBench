@@ -333,7 +333,7 @@ The business simulator suite reconciles end-to-end workflows and verifies transa
 - [Scenario definition specification](docs/SCENARIO_SPECIFICATION.md)
 - [Financial evaluation specification](docs/EVALUATION_SPECIFICATION.md)
 - [Scripted baseline specification](docs/BASELINE_SPECIFICATION.md)
-- [MVP benchmark catalog](docs/BENCHMARK_CATALOG.md)
+- [Benchmark catalog and corrective refund reference outcomes](docs/BENCHMARK_CATALOG.md)
 - [Agent tool specification](docs/AGENT_TOOL_SPECIFICATION.md)
 - [Tool registry specification](docs/TOOL_REGISTRY_SPECIFICATION.md)
 - [Requirements](docs/REQUIREMENTS.md)

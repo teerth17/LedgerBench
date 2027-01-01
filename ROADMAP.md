@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 8 of 10 |
-| Subphases complete | 54/60 (90%) |
-| In progress | Phase 9, Subphase 9.4 — Regression testing integration |
-| Pending | 5 subphases |
+| Phases complete | 9 of 10 |
+| Subphases complete | 55/60 (91.67%) |
+| In progress | Phase 10, Subphase 10.1 — Scenario expansion |
+| Pending | 4 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -250,7 +250,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 9 — CLI and Developer Experience
 
-**Progress** — 3/4 subphases complete (75%)
+**Progress** — 4/4 subphases complete (100%)
 
 **Objective** — Make benchmarks, exports, and regressions accessible from local tooling.
 
@@ -263,7 +263,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 9.3 Result export
   - **Scope** — Write versioned machine-readable benchmark artifacts.
   - **Local verification** — Export a fixture and validate its schema and fields.
-- [ ] 9.4 Regression testing integration **IN PROGRESS**
+- [x] 9.4 Regression testing integration
   - **Scope** — Allow automated checks against deterministic baseline outcomes.
   - **Local verification** — Exercise passing and failing regressions and verify the command exit statuses.
 
@@ -273,9 +273,10 @@ A checked box indicates developer-approved completion. The developer must approv
 
 **Objective** — Prepare the project for public use, operation, and publication.
 
-- [ ] 10.1 Scenario expansion
+- [ ] 10.1 Scenario expansion **IN PROGRESS**
   - **Scope** — Add approved scenarios beyond the MVP.
   - **Local verification** — Validate each new scenario and check its reference expectations.
+  - **Batch 1 complete** — LB-004 Legitimate Duplicate Charge and LB-005 Charged After Cancellation bring the executable catalog to five scenarios.
 - [ ] 10.2 Security and reliability
   - **Scope** — Review access boundaries, isolation, failure recovery, and privacy.
   - **Local verification** — Run isolation and recovery checks and verify public artifacts are sanitized.
