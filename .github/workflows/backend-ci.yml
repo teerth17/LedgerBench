@@ -56,6 +56,12 @@ jobs:
         run: |
           uv run --locked ruff check .
           uv run --locked ruff format --check .
+      - name: Check offline regression fixtures
+        run: |
+          uv run --locked ledgerbench regression-check tests/fixtures/regression/baseline.json tests/fixtures/regression/passing.json
+          status=0
+          uv run --locked ledgerbench regression-check tests/fixtures/regression/baseline.json tests/fixtures/regression/failing.json || status=$?
+          test "$status" -eq 1
       - name: Run unit tests
         run: uv run --locked pytest --hypothesis-profile=ledger-ci -m "not integration" --cov=ledgerbench --cov-report=
       - name: Apply Alembic migrations and run integration tests

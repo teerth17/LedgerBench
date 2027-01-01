@@ -234,7 +234,7 @@ The leaderboard reads an explicit, sanitized snapshot on the Next.js server. It 
 | Execution event trace | Store ordered run events for reconstructing tool requests, decisions, and outcomes. |
 | Deterministic evaluation engine | Compare the observed run state against versioned reference expectations and calculate scenario outcomes. |
 | Replay viewer | Present execution events and financial state changes in order, with links to related journal entries. |
-| Benchmark CLI | Validate local scenarios with the existing loader. Use the API for run submission, status, persisted suite results, and versioned local exports. The API owns background execution and provider credentials. |
+| Benchmark CLI | Validate local scenarios and compare versioned local artifacts offline. Use the API for run submission, status, persisted suite results, and local exports. The API owns background execution and provider credentials. |
 
 ```mermaid
 flowchart LR
