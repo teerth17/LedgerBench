@@ -4,10 +4,10 @@
 
 | Tracker | Status |
 | --- | --- |
-| Phases complete | 7 of 10 |
-| Subphases complete | 50/60 (83.33%) |
-| In progress | Phase 8, Subphase 8.7 — Leaderboard and frontend testing |
-| Pending | 9 subphases |
+| Phases complete | 8 of 10 |
+| Subphases complete | 51/60 (85%) |
+| In progress | Phase 9, Subphase 9.1 — CLI foundation |
+| Pending | 8 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -218,7 +218,9 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 8 — Frontend and Replay Viewer
 
-**Progress** — 6/7 subphases complete (85.71%)
+**Progress** — 7/7 subphases complete (100%)
+
+**Status** — Complete
 
 **Objective** — Provide browser workflows for exploring, executing, and reviewing benchmarks.
 
@@ -240,7 +242,7 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 8.6 Financial comparison dashboard
   - **Scope** — Show model and mode comparisons with separate outcome measures.
   - **Local verification** — Check matched comparisons and handling of incompatible fixtures.
-- [ ] 8.7 Leaderboard and frontend testing **IN PROGRESS**
+- [x] 8.7 Leaderboard and frontend testing
   - **Scope** — Display published rankings and cover user workflows with Playwright.
   - **Local verification** — Run browser tests for published results, the empty state, and core workflows.
 
@@ -248,9 +250,11 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 9 — CLI and Developer Experience
 
+**Progress** — 0/4 subphases complete (0%)
+
 **Objective** — Make benchmarks, exports, and regressions accessible from local tooling.
 
-- [ ] 9.1 CLI foundation
+- [ ] 9.1 CLI foundation **IN PROGRESS**
   - **Scope** — Create the Typer entry point and shared command configuration.
   - **Local verification** — Run CLI help and check invalid argument handling.
 - [ ] 9.2 Benchmark commands

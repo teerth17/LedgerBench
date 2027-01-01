@@ -13,6 +13,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 Environment = Literal["development", "testing", "production"]
 
 
+def get_package_version() -> str:
+    """Read the installed LedgerBench version without loading settings."""
+    return version("ledgerbench")
+
+
 class Settings(BaseSettings):
     """Configuration shared by the application and its HTTP routes."""
 
@@ -20,7 +25,7 @@ class Settings(BaseSettings):
 
     app_name: str = "LedgerBench"
     service_name: str = "ledgerbench"
-    app_version: str = Field(default_factory=lambda: version("ledgerbench"))
+    app_version: str = Field(default_factory=get_package_version)
     environment: Environment = "development"
     api_v1_prefix: str = "/api/v1"
     scenario_root: Path | None = None
