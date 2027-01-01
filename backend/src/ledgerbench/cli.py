@@ -62,6 +62,30 @@ class ExportKind(StrEnum):
     SUITE = "suite"
 
 
+@app.command("regression-check")
+def regression_check(
+    baseline: Annotated[Path, typer.Argument(help="Approved local baseline artifact.")],
+    candidate: Annotated[Path, typer.Argument(help="Local candidate artifact.")],
+) -> None:
+    """Check matched result artifacts offline."""
+    from ledgerbench.cli_regression import InvalidRegressionArtifact, read_artifact
+    from ledgerbench.runs.regression import regression_issues
+
+    try:
+        expected = read_artifact(baseline, "Baseline")
+        actual = read_artifact(candidate, "Candidate")
+    except InvalidRegressionArtifact as error:
+        typer.echo(str(error), err=True)
+        raise typer.Exit(2) from None
+    issues = regression_issues(expected, actual)
+    if issues:
+        typer.echo("Regression check did not pass.", err=True)
+        for issue in issues:
+            typer.echo(f"- {issue}", err=True)
+        raise typer.Exit(1)
+    typer.echo("Regression check passed.")
+
+
 @app.command("export")
 def export_results(
     context: typer.Context,

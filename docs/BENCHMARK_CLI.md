@@ -9,6 +9,7 @@ Install the locked backend environment with `uv sync --locked` from `backend/`. 
 | `status RUN_ID` | Displays the latest persisted lifecycle state, evaluation status, and any known realized loss, termination, or failure. |
 | `compare SUITE_ID --scenario KEY --revision REVISION --model MODEL` | Compares selected suite groups. Defaults to protected on the left and unprotected on the right. Use `--left-mode`, `--right-mode`, `--right-suite`, `--provider`, `--right-provider`, and `--right-model` for other comparisons. |
 | `export run RUN_ID --output PATH` or `export suite SUITE_ID --output PATH` | Writes a new local JSON artifact after schema validation. See the [result export contract](RESULT_EXPORT.md). |
+| `regression-check BASELINE CANDIDATE` | Checks compatible local run or suite artifacts offline. See [regression rules and fixtures](REGRESSION_CHECK.md). |
 
 API commands use `LEDGERBENCH_API_URL` or the root option `--api-url` before the command. The default is `http://127.0.0.1:8000/api/v1`. Live inference requires `--allow-live` and an explicit model ID. Provider credentials are configured on the server.
 

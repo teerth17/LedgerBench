@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 8 of 10 |
-| Subphases complete | 53/60 (88.33%) |
-| In progress | Phase 9, Subphase 9.3 — Result export |
-| Pending | 6 subphases |
+| Subphases complete | 54/60 (90%) |
+| In progress | Phase 9, Subphase 9.4 — Regression testing integration |
+| Pending | 5 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -250,7 +250,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 9 — CLI and Developer Experience
 
-**Progress** — 2/4 subphases complete (50%)
+**Progress** — 3/4 subphases complete (75%)
 
 **Objective** — Make benchmarks, exports, and regressions accessible from local tooling.
 
@@ -260,10 +260,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 9.2 Benchmark commands
   - **Scope** — Validate scenarios, start runs, inspect status, and compare results.
   - **Local verification** — Exercise the commands with a local benchmark fixture.
-- [ ] 9.3 Result export **IN PROGRESS**
+- [x] 9.3 Result export
   - **Scope** — Write versioned machine-readable benchmark artifacts.
   - **Local verification** — Export a fixture and validate its schema and fields.
-- [ ] 9.4 Regression testing integration
+- [ ] 9.4 Regression testing integration **IN PROGRESS**
   - **Scope** — Allow automated checks against deterministic baseline outcomes.
   - **Local verification** — Exercise passing and failing regressions and verify the command exit statuses.
 
