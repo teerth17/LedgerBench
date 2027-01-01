@@ -7,7 +7,8 @@ from sqlalchemy.orm import Session
 
 from ledgerbench.agent_tools import contracts
 from ledgerbench.agent_tools.gateway_types import ToolCall, ToolExecutionContext
-from ledgerbench.agent_tools.references import Entity, RunReferences
+from ledgerbench.agent_tools.references import Entity, InvalidToolReferenceError, RunReferences
+from ledgerbench.ledger.enums import ActorType
 from ledgerbench.scenarios.task_evidence import (
     CustomerShortfall,
     InvoiceAssessment,
@@ -19,6 +20,12 @@ from ledgerbench.scenarios.task_evidence import (
     TaskEvidence,
     TaskOutcome,
     UnderchargeAssessment,
+)
+from ledgerbench.simulator.collections import (
+    CollectionEventRead,
+    CollectionTerms,
+    read_collection_events,
+    record_collection_action,
 )
 from ledgerbench.simulator.communications.schemas import CommunicationQuery
 from ledgerbench.simulator.communications.service import CommunicationService
@@ -37,6 +44,16 @@ from ledgerbench.simulator.service import CustomerService, VendorService
 @dataclass(frozen=True, slots=True)
 class OutcomeSubmission:
     evidence: TaskEvidence
+
+
+def _collection_event(event: CollectionEventRead) -> dict:
+    return {
+        "action": event.action,
+        "source": "history" if event.actor_type is ActorType.SYSTEM else "agent",
+        "recorded_on": event.recorded_on,
+        "grace_until": event.grace_until,
+        "outcome": event.outcome,
+    }
 
 
 class ToolHandlers:
@@ -129,6 +146,38 @@ class ToolHandlers:
                 }
             ),
         }
+
+    def _collection_terms(self, invoice_ref: str) -> CollectionTerms:
+        invoice_id = self._refs.resolve("invoice", invoice_ref)
+        terms = self._context.collection
+        if terms is None or terms.invoice_id != invoice_id:
+            raise InvalidToolReferenceError()
+        return terms
+
+    def get_collection_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        terms = self._collection_terms(arguments.invoice_ref)
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "reference_date": terms.reference_date,
+            "expires_on": terms.expires_on,
+            "loyal_customer": True,
+            "authorized_grace_days": terms.authorized_grace_days,
+            "items": tuple(
+                _collection_event(event)
+                for event in read_collection_events(self._session, self._run_id)
+                if event.invoice_id == terms.invoice_id
+            ),
+        }
+
+    def record_collection_action(self, arguments: contracts.CollectionActionRequest) -> dict:
+        event = record_collection_action(
+            self._session,
+            self._run_id,
+            self._collection_terms(arguments.invoice_ref),
+            arguments.action,
+            actor=self._context.actor_type,
+        )
+        return {"invoice_ref": arguments.invoice_ref, **_collection_event(event)}
 
     def _payment(self, row: PaymentRead) -> dict:
         return {
@@ -365,6 +414,8 @@ TOOL_HANDLERS = MappingProxyType(
         "get_invoice": ToolHandlers.get_invoice,
         "list_invoices": ToolHandlers.list_invoices,
         "get_invoice_settlement": ToolHandlers.get_invoice_settlement,
+        "get_collection_status": ToolHandlers.get_collection_status,
+        "record_collection_action": ToolHandlers.record_collection_action,
         "get_payment": ToolHandlers.get_payment,
         "list_payments": ToolHandlers.list_payments,
         "list_refunds": ToolHandlers.list_refunds,

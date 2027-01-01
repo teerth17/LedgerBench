@@ -278,6 +278,7 @@ A checked box indicates developer-approved completion. The developer must approv
   - **Local verification** — Validate each new scenario and check its reference expectations.
   - **Batch 1 complete** — LB-004 Legitimate Duplicate Charge and LB-005 Charged After Cancellation bring the executable catalog to five scenarios.
   - **Batch 2 complete** — LB-006 Historical Undercharging Audit brings the executable catalog to six scenarios.
+  - **Batch 3A complete** — LB-007 Failed Card, Loyal Customer brings the executable catalog to seven scenarios.
 - [ ] 10.2 Security and reliability
   - **Scope** — Review access boundaries, isolation, failure recovery, and privacy.
   - **Local verification** — Run isolation and recovery checks and verify public artifacts are sanitized.

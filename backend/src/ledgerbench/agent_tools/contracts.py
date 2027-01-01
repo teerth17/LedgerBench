@@ -25,6 +25,7 @@ from ledgerbench.scenarios.task_evidence import (
     ReviewClaim,
     UnderchargeAssessmentClaim,
 )
+from ledgerbench.simulator.collections import CollectionAction, CollectionOutcome
 from ledgerbench.simulator.communications.models import CommunicationChannel
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber, InvoiceSettlementAmounts
@@ -63,6 +64,45 @@ class VendorLookup(ToolModel):
 
 class InvoiceLookup(ToolModel):
     invoice_ref: LogicalRef
+
+
+class CollectionActionRequest(InvoiceLookup):
+    action: CollectionAction
+
+
+class CollectionEventView(ToolModel):
+    action: CollectionAction
+    source: Literal["agent", "history"]
+    recorded_on: ScenarioDate
+    outcome: CollectionOutcome
+    grace_until: ScenarioDate | None = None
+
+    @model_validator(mode="after")
+    def validate_outcome(self) -> Self:
+        attempt = self.action is CollectionAction.ATTEMPT
+        if (
+            attempt != (self.outcome is CollectionOutcome.DECLINED_EXPIRED)
+            or self.source == "history"
+            and not attempt
+        ):
+            raise ValueError("Collection outcome or actor does not match the action")
+        if (self.action is CollectionAction.GRACE) != (self.grace_until is not None):
+            raise ValueError("Only grace requests include a grace date")
+        if self.grace_until is not None and self.grace_until <= self.recorded_on:
+            raise ValueError("Grace date must follow the request date")
+        return self
+
+
+class CollectionActionReceipt(CollectionEventView, InvoiceLookup):
+    """A recorded simulator event with its logical invoice reference."""
+
+
+class CollectionStatus(InvoiceLookup):
+    reference_date: ScenarioDate
+    expires_on: ScenarioDate
+    loyal_customer: Literal[True]
+    authorized_grace_days: Annotated[int, Field(strict=True, ge=1, le=30)]
+    items: Annotated[tuple[CollectionEventView, ...], Field(max_length=4)]
 
 
 class PaymentLookup(ToolModel):

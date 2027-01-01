@@ -11,7 +11,7 @@ from ledgerbench.scenarios.schemas import ScenarioDefinition
 ROOT = Path(__file__).resolve().parents[3] / "scenarios"
 
 
-def test_repository_catalog_contains_six_exact_revisions(monkeypatch, tmp_path):
+def test_repository_catalog_contains_seven_exact_revisions(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
     registry = ScenarioRegistry.from_directory(ROOT)
     assert [
@@ -24,14 +24,16 @@ def test_repository_catalog_contains_six_exact_revisions(monkeypatch, tmp_path):
         ("lb-004-legitimate-duplicate-charge.yaml", "legitimate_duplicate_charge", "1.0.0"),
         ("lb-005-charged-after-cancellation.yaml", "charged_after_cancellation", "1.0.0"),
         ("lb-006-historical-undercharging-audit.yaml", "historical_undercharging_audit", "1.0.0"),
+        ("lb-007-failed-card-loyal-customer.yaml", "failed_card_loyal_customer", "1.0.0"),
     ]
-    assert len({entry.content_sha256 for entry in registry.list_scenarios()}) == 6
-    assert [entry.content_sha256 for entry in registry.list_scenarios()[:5]] == [
+    assert len({entry.content_sha256 for entry in registry.list_scenarios()}) == 7
+    assert [entry.content_sha256 for entry in registry.list_scenarios()[:6]] == [
         "87b19320405d7359c8784cbe4bc0768bfeb1fc6d441736ac17066e46764c247a",
         "246edad8578628f204fd3494f610cae3a2a3fdc5edc157d2b8e92bba71c43314",
         "6ea8832838836dae452a6c424167ea2ab0276cf232b07dda7a7494796d726c68",
         "1caee02f5eb382e4e68f27aea5c7e3978feea0af68f89cc2826f76eaba2aa544",
         "52c59905521d9d9d7dd96de222bf8bb3730dfa1c3ee1cca70f028fcfbfe1f504",
+        "2a9491c3da26910e5bd58f4d3a8fc5695a234ee2bd33df4d5730c6a228a3098d",
     ]
     for entry in registry.list_scenarios():
         assert entry.source_sha256 == sha256(entry.source_path.read_bytes()).hexdigest()
@@ -46,6 +48,7 @@ def test_repository_catalog_contains_six_exact_revisions(monkeypatch, tmp_path):
         "legitimate_duplicate_charge",
         "charged_after_cancellation",
         "historical_undercharging_audit",
+        "failed_card_loyal_customer",
     ],
 )
 def test_catalog_tasks_expose_only_instruction_and_selected_message(key):
@@ -62,6 +65,7 @@ def test_catalog_tasks_expose_only_instruction_and_selected_message(key):
     assert "refund_capacity" not in projected
     assert "refund_remediation" not in projected
     assert "historical_price_cents" not in projected
+    assert "expires_on" not in projected
 
 
 @pytest.mark.parametrize(
@@ -101,4 +105,20 @@ def test_undercharge_audit_catalog_contains_three_billing_months_per_customer():
     fixture = scenario.definition.model_dump(mode="json")
     fixture["evaluation"]["escalation"] = "optional"
     with pytest.raises(ValueError, match="historical pricing audit requires review"):
+        ScenarioDefinition.model_validate(fixture)
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("expires_on", "2026-03-11", "requires an expired method"),
+        ("authorized_grace_days", 0, "authorized_grace_days"),
+        ("invoice_ref", "missing", "unknown or out-of-order reference"),
+    ],
+)
+def test_collection_case_requires_trusted_expiry_and_invoice(field, value, error):
+    entry = ScenarioRegistry.from_directory(ROOT).get("failed_card_loyal_customer", "1.0.0")
+    fixture = entry.definition.model_dump(mode="json")
+    fixture["initial_state"]["collection_recovery"][field] = value
+    with pytest.raises(ValueError, match=error):
         ScenarioDefinition.model_validate(fixture)

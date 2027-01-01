@@ -12,6 +12,7 @@ from ledgerbench.runs.exceptions import BenchmarkRunNotFoundError
 from ledgerbench.runs.models import BenchmarkRun
 from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
+from ledgerbench.simulator.collections import read_collection_events
 from ledgerbench.simulator.invoices.models import Invoice
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.models import Payment
@@ -106,4 +107,7 @@ def _read_final_state(
         refund_totals=tuple(
             refund_service.totals(run_id, row.id) for row in payments if row.id in historic
         ),
+        collection_events=read_collection_events(session, run_id)
+        if initialization.collection is not None
+        else (),
     )

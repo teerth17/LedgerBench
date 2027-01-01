@@ -24,6 +24,11 @@ from ledgerbench.scenarios.initialization_result import (
 )
 from ledgerbench.scenarios.loader import LoadedScenario
 from ledgerbench.scenarios.schemas import HistoricalPayment, InitialState, IssueInvoice
+from ledgerbench.simulator.collections import (
+    CollectionAction,
+    CollectionTerms,
+    record_collection_action,
+)
 from ledgerbench.simulator.communications.schemas import CommunicationCreate
 from ledgerbench.simulator.communications.service import CommunicationService
 from ledgerbench.simulator.invoices.schemas import InvoiceCreate
@@ -115,6 +120,21 @@ class ScenarioStateInitializer:
                 ),
             )
             baseline = self._capture_baseline(references, opening_id, history)
+            collection = None
+            if (case := state.collection_recovery) is not None:
+                collection = CollectionTerms(
+                    invoices[case.invoice_ref],
+                    state.reference_date,
+                    case.expires_on,
+                    case.authorized_grace_days,
+                )
+                record_collection_action(
+                    self._session,
+                    run_id,
+                    collection,
+                    CollectionAction.ATTEMPT,
+                    actor=ActorType.SYSTEM,
+                )
             self._runs.transition(run_id, RunStatus.RUNNING)
             return ScenarioInitializationResult(
                 run_id=run_id,
@@ -127,6 +147,7 @@ class ScenarioStateInitializer:
                 references=references,
                 baseline=baseline,
                 refund_remediation=state.refund_remediation,
+                collection=collection,
             )
 
     def _post_opening(

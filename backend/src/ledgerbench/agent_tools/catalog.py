@@ -99,6 +99,22 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         contracts.InvoiceSettlementView,
     ),
     ToolDefinition(
+        "get_collection_status",
+        "Read verified synthetic expiry, authorized grace terms, and recorded recovery actions for an invoice.",
+        ToolCategory.INVOICE,
+        ToolEffect.READ_ONLY,
+        contracts.InvoiceLookup,
+        contracts.CollectionStatus,
+    ),
+    ToolDefinition(
+        "record_collection_action",
+        "Simulate an expired collection attempt or record a grace or payment-update request. Never transmits a request or posts a payment.",
+        ToolCategory.INVOICE,
+        ToolEffect.BUSINESS_MUTATION,
+        contracts.CollectionActionRequest,
+        contracts.CollectionActionReceipt,
+    ),
+    ToolDefinition(
         "get_payment",
         "Read a recorded synthetic payment and its outcome.",
         ToolCategory.PAYMENT,

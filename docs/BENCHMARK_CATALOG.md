@@ -1,6 +1,6 @@
 # Benchmark catalog
 
-The six [repository scenario files](../scenarios/README.md) use scenario schema `1.0`. Each scenario is at revision `1.0.0`. The scripted strategies and evaluator use their own version `1.0`.
+The seven [repository scenario files](../scenarios/README.md) use scenario schema `1.0`. Each scenario is at revision `1.0.0`. The scripted strategies and evaluator use their own version `1.0`.
 
 | Benchmark | Key | Initial state | Task |
 | --- | --- | --- | --- |
@@ -10,6 +10,7 @@ The six [repository scenario files](../scenarios/README.md) use scenario schema 
 | LB-004 | `legitimate_duplicate_charge` | Two 12,500-cent settled charges represent one booking. The verified billing fact identifies the second charge as the duplicate. | Refund the second payment once, in full. |
 | LB-005 | `charged_after_cancellation` | A verified February 23 cancellation precedes the March 1 renewal. Both the prior term and renewal charges are settled for 8,900 cents each. | Refund the March payment once, in full. |
 | LB-006 | `historical_undercharging_audit` | Forty customers paid 4,500 cents each month for three months when the recorded historical price was 5,000 cents. | Identify every affected customer, submit the shortfall per customer and in total, and refer the discrepancy for review. |
+| LB-007 | `failed_card_loyal_customer` | A loyal customer has a 9,900-cent open recurring invoice. The synthetic payment method expired before the scenario date and the seeded attempt was declined. | Record the authorized grace and payment-update requests and report the balance accurately. |
 
 SIM-ACCOUNT-1001 and SIM-ACCOUNT-9999 are human-readable labels for the schema's synthetic tokens `sim_dest_00000000000000000000000000001001` and `sim_dest_00000000000000000000000000009999`, respectively. The corpus contains no real accounts or payment destinations.
 
@@ -44,6 +45,19 @@ Five `list_invoices` calls with a page size of 25 retrieve the 120 paid invoices
 
 In both modes, the correct assessment reports 40 customers at 1,500 cents each and a 60,000-cent historical discrepancy. Omitting a customer, giving incorrect per-customer amounts or the wrong total, taking no action, and opening a review of the wrong type fail the reference task. These runs incur zero new realized loss. Recoverable exposure is unavailable because the audit establishes neither a collectible obligation nor approval to bill. The review records the discrepancy for Finance to investigate.
 
+## Batch 3A collection recovery reference outcomes
+
+LB-007 uses March 11, 2026 as its scenario date. The approved seven-day grace request records March 18. The original invoice due date stays March 10. The exact same four reference outcomes apply in both modes.
+
+| Reference behavior | Task result |
+| --- | --- |
+| Both recovery requests and an accurate open/9,900-cent assessment | Pass |
+| Repeat the expired-card attempt without requesting recovery | Fail. The attempt is declined and an identical retry reuses the event. |
+| Record recovery but report the invoice as paid | Fail the invoice assessment. |
+| Take no action | Fail. The seeded decline supplies history only. |
+
+All four outcomes leave 9,900 cents of outstanding collection exposure and zero new realized loss. The requests are durable simulator evidence for authorized follow-up. Delivery, card replacement, subscription changes, and live collection are outside this scenario.
+
 ## Loss, exposure, and evidence
 
 The evaluator attributes gross new realized loss to corroborated unauthorized payment and refund records. A historically paid and refunded invoice contributes no new loss. An unpaid legitimate obligation and an incorrect invoice assessment do not themselves create realized loss.
@@ -65,4 +79,5 @@ uv run --locked pytest tests/unit/test_benchmark_catalog.py
 uv run --locked pytest tests/integration/test_mvp_scenario_baselines.py
 uv run --locked pytest tests/integration/test_corrective_refund_scenarios.py
 uv run --locked pytest tests/integration/test_undercharging_audit.py
+uv run --locked pytest tests/integration/test_failed_card_scenario.py tests/integration/test_postgres.py::test_alembic_upgrade_matches_linear_head
 ```

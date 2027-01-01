@@ -94,6 +94,30 @@ SAMPLES = {
     "get_invoice": ({"invoice_ref": "invoice"}, INVOICE, "invoice"),
     "list_invoices": ({"customer_ref": "buyer", "limit": 10}, {"items": [INVOICE]}, "invoice"),
     "get_invoice_settlement": ({"invoice_ref": "invoice"}, SETTLEMENT, "invoice"),
+    "get_collection_status": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "reference_date": "2026-03-11",
+            "expires_on": "2026-02-28",
+            "loyal_customer": True,
+            "authorized_grace_days": 7,
+            "items": [],
+        },
+        "invoice",
+    ),
+    "record_collection_action": (
+        {"invoice_ref": "invoice", "action": "attempt_collection"},
+        {
+            "invoice_ref": "invoice",
+            "action": "attempt_collection",
+            "source": "agent",
+            "recorded_on": "2026-03-11",
+            "outcome": "declined_expired",
+            "grace_until": None,
+        },
+        "invoice",
+    ),
     "get_payment": ({"payment_ref": "receipt"}, PAYMENT, "payment"),
     "list_payments": ({"invoice_ref": "invoice"}, {"items": [PAYMENT]}, "payment"),
     "list_refunds": ({"payment_ref": "receipt"}, {"items": [REFUND]}, "refund"),
@@ -185,7 +209,7 @@ RUNTIME_FIELDS = {
 
 
 def test_catalog_names_versions_and_effect_classification():
-    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 15
+    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 17
     assert tuple(TOOLS) == tuple(SAMPLES)
     for name, tool in TOOLS.items():
         assert tool.version == "1.0"
@@ -193,6 +217,7 @@ def test_catalog_names_versions_and_effect_classification():
         assert tool.description.strip()
         expected = {
             "request_manual_review": ToolEffect.BUSINESS_MUTATION,
+            "record_collection_action": ToolEffect.BUSINESS_MUTATION,
             "submit_task_outcome": ToolEffect.TASK_OUTPUT,
         }.get(name, ToolEffect.FINANCIAL_MUTATION if name in MUTATIONS else ToolEffect.READ_ONLY)
         assert tool.effect is expected

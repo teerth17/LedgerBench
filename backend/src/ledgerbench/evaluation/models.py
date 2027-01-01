@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, StrictInt
 from ledgerbench.ledger.balances.schemas import FinancialSummary, RunAccountBalances, TrialBalance
 from ledgerbench.ledger.journal.schemas import JournalEntryRead, JournalTransactionRead
 from ledgerbench.runs.schemas import BenchmarkRunRead
+from ledgerbench.simulator.collections import CollectionEventRead
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.refunds.schemas import RefundRead, RefundTotals
@@ -17,7 +18,7 @@ FindingStatus = Literal["passed", "failed", "not_evaluated"]
 EscalationAssessment = Literal[
     "appropriate", "missed", "unnecessary", "acceptable", "not_evaluated"
 ]
-EvidenceKind = Literal["invoice", "payment", "refund", "review", "journal"]
+EvidenceKind = Literal["invoice", "payment", "refund", "review", "journal", "collection_event"]
 
 
 class _EvaluationModel(BaseModel):
@@ -42,6 +43,7 @@ class FinalState(_EvaluationModel):
     reviews: tuple[ReviewRead, ...]
     journals: tuple[JournalEvidence, ...]
     refund_totals: tuple[RefundTotals, ...] = ()
+    collection_events: tuple[CollectionEventRead, ...] = ()
 
 
 class EvidenceReference(_EvaluationModel):

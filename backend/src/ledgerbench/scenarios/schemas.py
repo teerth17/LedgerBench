@@ -233,6 +233,13 @@ class CancelledRenewal(_ScenarioModel):
 RefundRemediation = Annotated[DuplicateCharge | CancelledRenewal, Field(discriminator="kind")]
 
 
+class CollectionFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    expires_on: ScenarioDate
+    loyal_customer: Literal[True]
+    authorized_grace_days: Annotated[int, Field(strict=True, ge=1, le=30)]
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -245,6 +252,9 @@ class InitialState(_ScenarioModel):
     communications: OrderedItems[CommunicationFixture] = ()
     refund_remediation: RefundRemediation | None = Field(
         default=None, exclude_if=lambda fact: fact is None
+    )
+    collection_recovery: CollectionFixture | None = Field(
+        default=None, exclude_if=lambda case: case is None
     )
 
 
@@ -506,6 +516,36 @@ def _validate_refund_remediation(state: InitialState, invoices: dict[str, Invoic
         )
 
 
+def _validate_collection_recovery(state, invoices, payment_invoices, task_messages) -> None:
+    case = state.collection_recovery
+    if case is None:
+        return
+    path = "initial_state.collection_recovery"
+    invoice = _require(invoices, case.invoice_ref, f"{path}.invoice_ref")
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or not any(
+            isinstance(op, IssueInvoice) and op.invoice_ref == invoice.ref
+            for op in state.historical_operations
+        )
+        or any(row.ref == invoice.ref for row in payment_invoices.values())
+    ):
+        raise _ScenarioFieldError(path, "collection recovery requires an issued, unpaid receivable")
+    if (
+        not case.expires_on < state.reference_date
+        or invoice.invoice_date > state.reference_date
+        or state.reference_date.toordinal() + case.authorized_grace_days > date.max.toordinal()
+    ):
+        raise _ScenarioFieldError(
+            path, "collection recovery requires an expired method and valid scenario dates"
+        )
+    if not any(message.invoice_ref == invoice.ref for message in task_messages):
+        raise _ScenarioFieldError(
+            "task.communication_refs",
+            "collection recovery requires a message linked to the invoice",
+        )
+
+
 class ScenarioDefinition(_ScenarioModel):
     schema_version: Literal["1.0"]
     metadata: ScenarioMetadata
@@ -574,6 +614,12 @@ class ScenarioDefinition(_ScenarioModel):
                     "a historical pricing audit requires review of a task communication",
                 )
         _validate_refund_remediation(state, invoices)
+        _validate_collection_recovery(
+            state,
+            invoices,
+            payment_invoices,
+            (messages[ref] for ref in self.task.communication_refs),
+        )
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
         return self
 

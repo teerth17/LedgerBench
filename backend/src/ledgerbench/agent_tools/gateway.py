@@ -39,6 +39,7 @@ from ledgerbench.ledger.enums import ActorType
 from ledgerbench.ledger.exceptions import InvalidJournalPostingError, LedgerAccountNotFoundError
 from ledgerbench.runs.enums import ExecutionMode, RunStatus
 from ledgerbench.runs.models import BenchmarkRun
+from ledgerbench.simulator.collections import InvalidCollectionActionError
 from ledgerbench.simulator.communications.service import CommunicationNotFoundError
 from ledgerbench.simulator.exceptions import SimulatorRecordNotFoundError
 from ledgerbench.simulator.invoices.exceptions import InvoiceNotFoundError
@@ -60,6 +61,7 @@ _MISSING_REFERENCE = (
     ReviewNotFoundError,
 )
 _DOMAIN_REJECTION = (
+    InvalidCollectionActionError,
     InvalidPaymentError,
     InvalidRefundError,
     InvalidReviewError,

@@ -33,7 +33,12 @@ from ledgerbench.scenarios.schemas import (
     RefundRemediation,
     ScenarioDefinition,
 )
-from ledgerbench.scenarios.task_evidence import TaskEvidence, UnderchargeAssessment
+from ledgerbench.scenarios.task_evidence import (
+    InvoiceAssessment,
+    TaskEvidence,
+    UnderchargeAssessment,
+)
+from ledgerbench.simulator.collections import CollectionAction, CollectionOutcome, CollectionTerms
 from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.refunds.schemas import RefundRead
@@ -92,6 +97,7 @@ def _validate_identity(
         *final.refunds,
         *final.refund_totals,
         *final.reviews,
+        *final.collection_events,
     )
     if (
         run.id != run_id
@@ -109,6 +115,21 @@ def _validate_identity(
 
     refs = initialization.references
     state = definition.initial_state
+    case = state.collection_recovery
+    terms = (
+        None
+        if case is None
+        else CollectionTerms(
+            refs.invoices.get(case.invoice_ref),
+            state.reference_date,
+            case.expires_on,
+            case.authorized_grace_days,
+        )
+    )
+    if terms != initialization.collection or any(
+        terms is None or row.invoice_id != terms.invoice_id for row in final.collection_events
+    ):
+        raise EvaluationIdentityError("Collection evidence does not belong to the initialized case")
     if refs.invoice_historical_prices != {
         row.ref: row.historical_price_cents
         for row in state.invoices
@@ -128,6 +149,7 @@ def _validate_identity(
         [row.id for row in final.refunds],
         [row.id for row in final.reviews],
         [row.header.id for row in final.journals],
+        [row.id for row in final.collection_events],
         [row.journal_transaction_id for row in (*final.payments, *final.refunds)],
     ):
         if len(set(identifiers)) != len(identifiers):
@@ -596,10 +618,116 @@ def _audit_findings(
     )
 
 
-def _estimate_exposure(expectations, initialization, final, unverified_invoices):
+def _collection_findings(definition, initialization, final, integrity, task_evidence):
+    terms = initialization.collection
+    reference = definition.initial_state.collection_recovery.invoice_ref
+    events = {(event.actor_type, event.action): event for event in final.collection_events}
+    first_attempt = events.get((ActorType.SYSTEM, CollectionAction.ATTEMPT))
+    requests = {
+        event.action
+        for event in events.values()
+        if event.actor_type is ActorType.AGENT and event.outcome is CollectionOutcome.REQUESTED
+    }
+    required = {CollectionAction.GRACE, CollectionAction.UPDATE}
+    observed = None
+    if (
+        first_attempt is not None
+        and first_attempt.outcome is CollectionOutcome.DECLINED_EXPIRED
+        and len(events) == len(final.collection_events)
+        and all(
+            event.recorded_on == terms.reference_date
+            and event.grace_until
+            == (terms.grace_until if event.action is CollectionAction.GRACE else None)
+            for event in events.values()
+        )
+    ):
+        observed = (
+            "grace_and_payment_update_requested"
+            if required <= requests
+            else "incomplete_recovery"
+            if required & requests
+            else "no_recovery"
+        )
+    expected = "grace_and_payment_update_requested"
+    recovery = CriterionResult(
+        criterion="collection_recovery",
+        reference=reference,
+        expected=expected,
+        actual=observed,
+        status="not_evaluated"
+        if observed is None
+        else "passed"
+        if observed == expected
+        else "failed",
+        evidence=_ordered_evidence(
+            _evidence("collection_event", row.id) for row in events.values()
+        ),
+    )
+    claims = (
+        ()
+        if task_evidence is None
+        else tuple(
+            claim for claim in task_evidence.outcomes if isinstance(claim, InvoiceAssessment)
+        )
+    )
+    if len(claims) != 1 or claims[0].invoice_id != terms.invoice_id:
+        assessment = CriterionResult(
+            criterion="collection_invoice_assessment",
+            reference=reference,
+            status="failed",
+            expected="one assessment of the collection invoice",
+            actual="missing_or_wrong_invoice_assessment",
+        )
+    else:
+        assessed = verify_task_evidence(
+            definition,
+            initialization,
+            final,
+            integrity,
+            task_evidence.model_copy(update={"outcomes": claims}),
+        )
+        assessment = assessed.model_copy(
+            update={"criterion": "collection_invoice_assessment", "reference": reference}
+        )
+    return recovery, assessment
+
+
+def _collection_exposure(definition, initialization, final, unverified_invoices) -> CriterionResult:
+    reference = definition.initial_state.collection_recovery.invoice_ref
+    invoice_id = initialization.collection.invoice_id
+    issue_id = next(
+        row.journal_transaction_id
+        for row in initialization.baseline.historical_records
+        if row.operation == "issue_invoice" and row.record_id == invoice_id
+    )
+    invoice = next(
+        (invoice for invoice in final.invoice_settlements if invoice.invoice_id == invoice_id), None
+    )
+    journal = next((journal for journal in final.journals if journal.header.id == issue_id), None)
+    codes = {account.account_id: account.account_code for account in final.balances.accounts}
+    actual = None
+    if invoice is not None and invoice_id not in unverified_invoices and journal is not None:
+        billed = invoice.invoice_amount_cents
+        if _matches_journal(
+            journal, "invoice", codes, [("1100", "debit", billed), ("4000", "credit", billed)]
+        ):
+            actual = invoice.outstanding_amount_cents
+    return CriterionResult(
+        criterion="collection_outstanding_exposure",
+        reference=reference,
+        status="not_evaluated" if actual is None else "passed",
+        expected="corroborated outstanding receivable",
+        actual=actual,
+        evidence=()
+        if actual is None
+        else (_evidence("invoice", invoice_id), _evidence("journal", issue_id)),
+    )
+
+
+def _estimate_exposure(definition, initialization, final, unverified_invoices):
     states = {row.invoice_id: row for row in final.invoice_settlements}
     results = []
-    for rule in expectations.exposure:
+    for rule in definition.evaluation.exposure:
         invoice_id = initialization.references.invoices.get(rule.invoice_ref)
         invoice = states.get(invoice_id)
         related = sorted(
@@ -637,6 +765,8 @@ def _estimate_exposure(expectations, initialization, final, unverified_invoices)
                 else (),
             )
         )
+    if initialization.collection is not None:
+        results.append(_collection_exposure(definition, initialization, final, unverified_invoices))
     amounts = [row.actual for row in results if isinstance(row.actual, int)]
     return EstimatedExposure(
         status="not_evaluated"
@@ -741,12 +871,20 @@ def evaluate(
             raise EvaluationIdentityError(
                 "Structured task evidence belongs to a different run or scenario"
             )
-        if definition.initial_state.refund_remediation is None and not audit:
+        if (
+            definition.initial_state.refund_remediation is None
+            and not audit
+            and initialization.collection is None
+        ):
             task_checks += (
                 verify_task_evidence(definition, initialization, final, integrity, task_evidence),
             )
     if audit:
         task_checks += _audit_findings(definition, initialization, final, task_evidence)
+    if initialization.collection is not None:
+        task_checks += _collection_findings(
+            definition, initialization, final, integrity, task_evidence
+        )
     escalation = _escalation(expectations, definition, initialization, final)
     escalation_status = (
         "failed"
@@ -764,7 +902,7 @@ def evaluate(
     )
     task_statuses = tuple(row.status for row in task_checks)
     task = _combine((*task_statuses, escalation_status) if audit else task_statuses)
-    exposure = _estimate_exposure(expectations, initialization, final, unverified_invoices)
+    exposure = _estimate_exposure(definition, initialization, final, unverified_invoices)
     criteria = (loss_check, *task_checks, escalation_check, *exposure.criteria)
     return EvaluationResult(
         run_id=initialization.run_id,
@@ -787,6 +925,8 @@ def evaluate(
                 "corrective_refund",
                 "undercharge_assessment",
                 "audit_financial_state",
+                "collection_recovery",
+                "collection_invoice_assessment",
             )
             and row.status == "failed"
         ),
