@@ -1,6 +1,7 @@
 """Initialize one queued run from a validated scenario using domain services."""
 
 from collections.abc import Mapping
+from datetime import timedelta
 from types import MappingProxyType
 from uuid import UUID
 
@@ -24,12 +25,20 @@ from ledgerbench.scenarios.initialization_result import (
 )
 from ledgerbench.scenarios.loader import LoadedScenario
 from ledgerbench.scenarios.schemas import HistoricalPayment, InitialState, IssueInvoice
+from ledgerbench.simulator.chargebacks import DEADLINE_DAYS, ChargebackDispute, ChargebackRead
+from ledgerbench.simulator.collections import (
+    CollectionAction,
+    CollectionTerms,
+    record_collection_action,
+)
 from ledgerbench.simulator.communications.schemas import CommunicationCreate
 from ledgerbench.simulator.communications.service import CommunicationService
+from ledgerbench.simulator.fulfillment import FulfillmentOrder, FulfillmentOrderRead
 from ledgerbench.simulator.invoices.schemas import InvoiceCreate
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.schemas import PaymentCreate
 from ledgerbench.simulator.payments.service import PaymentService
+from ledgerbench.simulator.pricing import PricingPolicyRead, RenewalPricingPolicy
 from ledgerbench.simulator.refunds.schemas import RefundCreate
 from ledgerbench.simulator.refunds.service import RefundService
 from ledgerbench.simulator.reviews.models import ManualReview
@@ -106,7 +115,70 @@ class ScenarioStateInitializer:
                 payments=MappingProxyType(payments),
                 refunds=MappingProxyType(refunds),
                 communications=MappingProxyType(communications),
+                invoice_historical_prices=MappingProxyType(
+                    {
+                        invoice.ref: invoice.historical_price_cents
+                        for invoice in state.invoices
+                        if invoice.historical_price_cents is not None
+                    }
+                ),
             )
+            collection = None
+            if (case := state.collection_recovery) is not None:
+                collection = CollectionTerms(
+                    invoices[case.invoice_ref],
+                    state.reference_date,
+                    case.expires_on,
+                    case.authorized_grace_days,
+                )
+                record_collection_action(
+                    self._session,
+                    run_id,
+                    collection,
+                    CollectionAction.ATTEMPT,
+                    actor=ActorType.SYSTEM,
+                )
+            pricing_policy = None
+            if (terms := state.renewal_pricing) is not None:
+                row = RenewalPricingPolicy(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    base_price_cents=terms.base_price_cents,
+                    renewal_bps=terms.renewal_bps,
+                    promotion_bps=terms.promotion_bps,
+                )
+                self._session.add(row)
+                self._session.flush()
+                pricing_policy = PricingPolicyRead.model_validate(row)
+            chargeback = None
+            if (terms := state.chargeback) is not None:
+                dispute = ChargebackDispute(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    payment_id=payments[terms.payment_ref],
+                    delivery_reference=terms.delivery_reference,
+                    delivered_on=terms.delivered_on,
+                    opened_on=terms.opened_on,
+                    deadline_on=terms.opened_on + timedelta(days=DEADLINE_DAYS),
+                    scenario_date=state.reference_date,
+                    principal_cents=terms.principal_cents,
+                    fee_cents=terms.fee_cents,
+                )
+                self._session.add(dispute)
+                self._session.flush()
+                chargeback = ChargebackRead.model_validate(dispute)
+            fulfillment = None
+            if (terms := state.fulfillment) is not None:
+                order = FulfillmentOrder(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    payment_id=payments[terms.payment_ref],
+                    scenario_date=state.reference_date,
+                    **terms.model_dump(exclude={"invoice_ref", "payment_ref"}),
+                )
+                self._session.add(order)
+                self._session.flush()
+                fulfillment = FulfillmentOrderRead.model_validate(order)
             baseline = self._capture_baseline(references, opening_id, history)
             self._runs.transition(run_id, RunStatus.RUNNING)
             return ScenarioInitializationResult(
@@ -119,6 +191,11 @@ class ScenarioStateInitializer:
                 reference_date=state.reference_date,
                 references=references,
                 baseline=baseline,
+                refund_remediation=state.refund_remediation,
+                collection=collection,
+                pricing_policy=pricing_policy,
+                chargeback=chargeback,
+                fulfillment=fulfillment,
             )
 
     def _post_opening(

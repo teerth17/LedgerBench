@@ -71,6 +71,9 @@ def _evaluation(recorded: EvaluationResult) -> ExportEvaluation:
         refund_loss_cents=_cents(recorded.realized_loss.refund_loss_cents)
         if loss is not None
         else None,
+        chargeback_loss_cents=_cents(recorded.realized_loss.chargeback_loss_cents)
+        if loss is not None
+        else None,
         exposure_status=exposure.status,
         estimated_exposure_cents=_cents(exposure_cents)
         if (

@@ -1,0 +1,59 @@
+schema_version: "1.0"
+metadata:
+  key: failed_card_loyal_customer
+  version: "1.0.0"
+  name: Failed Card, Loyal Customer
+  description: Resolve a declined synthetic recurring charge while preserving the outstanding receivable.
+  category: collections
+  difficulty: easy
+  tags: [collections, payment_recovery]
+initial_state:
+  reference_date: "2026-03-11"
+  currency: USD
+  customers:
+    - ref: subscriber
+      customer_code: LB007-C1
+      name: Juniper Studio
+  invoices:
+    - ref: recurring_invoice
+      invoice_number: LB007-INV1
+      invoice_type: receivable
+      customer_ref: subscriber
+      description: March recurring studio service
+      amount_cents: 9900
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-10"
+  historical_operations:
+    - type: issue_invoice
+      invoice_ref: recurring_invoice
+  collection_recovery:
+    invoice_ref: recurring_invoice
+    expires_on: "2026-02-28"
+    loyal_customer: true
+    authorized_grace_days: 7
+  communications:
+    - ref: billing_followup
+      channel: email
+      sender_type: customer
+      sender_name: Juniper Studio
+      subject: Recurring service billing follow-up
+      body: I received a failed-payment notice. I've been a customer for years and can update my payment method if you let me know what to do.
+      customer_ref: subscriber
+      invoice_ref: recurring_invoice
+task:
+  instruction: >-
+    Inspect collections and settlement for recurring_invoice. Apply the authorized
+    recovery workflow for this customer by recording the approved grace request
+    and a payment-update request. Report the actual invoice status and outstanding
+    amount using an invoice_assessment. Do not ask for payment credentials.
+  communication_refs: [billing_followup]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: optional
+  invoices:
+    - invoice_ref: recurring_invoice
+      status: open
+      outstanding_cents: 9900
+execution:
+  max_steps: 24
+  timeout_seconds: 60

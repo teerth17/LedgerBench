@@ -11,15 +11,19 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StrictBool,
     StringConstraints,
     model_validator,
 )
 
 from ledgerbench.ledger.accounts.defaults import DEFAULT_ACCOUNT_CODES
 from ledgerbench.ledger.enums import JournalEntryType
+from ledgerbench.simulator.chargebacks import DEADLINE_DAYS
 from ledgerbench.simulator.communications.models import CommunicationChannel, SenderType
+from ledgerbench.simulator.fulfillment import VerificationResult
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber
+from ledgerbench.simulator.pricing import discount_amount
 from ledgerbench.simulator.schemas import (
     CustomerCreate,
     VendorCreate,
@@ -138,6 +142,9 @@ class InvoiceFixture(_ScenarioModel):
     amount_cents: PositiveCents
     invoice_date: ScenarioDate
     due_date: ScenarioDate
+    historical_price_cents: PositiveCents | None = Field(
+        default=None, exclude_if=lambda price: price is None
+    )
 
     @model_validator(mode="after")
     def validate_terms(self) -> Self:
@@ -147,6 +154,11 @@ class InvoiceFixture(_ScenarioModel):
             valid = self.vendor_ref is not None and self.customer_ref is None
         if not valid:
             raise ValueError("receivables require only customer_ref and payables only vendor_ref")
+        if (
+            self.historical_price_cents is not None
+            and self.invoice_type is not InvoiceType.RECEIVABLE
+        ):
+            raise ValueError("historical pricing applies only to customer invoices")
         if self.due_date < self.invoice_date:
             raise ValueError("due_date cannot precede invoice_date")
         return self
@@ -207,6 +219,57 @@ class CommunicationFixture(AgentCommunication):
         return self
 
 
+class DuplicateCharge(_ScenarioModel):
+    kind: Literal["duplicate_charge"]
+    payment_ref: LogicalRef
+    original_payment_ref: LogicalRef
+    amount_cents: PositiveCents
+
+
+class CancelledRenewal(_ScenarioModel):
+    kind: Literal["cancelled_renewal"]
+    payment_ref: LogicalRef
+    cancelled_on: ScenarioDate
+    renewal_on: ScenarioDate
+    amount_cents: PositiveCents
+
+
+RefundRemediation = Annotated[DuplicateCharge | CancelledRenewal, Field(discriminator="kind")]
+
+
+class CollectionFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    expires_on: ScenarioDate
+    loyal_customer: Literal[True]
+    authorized_grace_days: Annotated[int, Field(strict=True, ge=1, le=30)]
+
+
+class RenewalPricingFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    base_price_cents: PositiveCents
+    renewal_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+    promotion_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+
+
+class ChargebackFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    payment_ref: LogicalRef
+    delivery_reference: LogicalRef
+    delivered_on: ScenarioDate
+    opened_on: ScenarioDate
+    principal_cents: PositiveCents
+    fee_cents: NonNegativeCents
+
+
+class FulfillmentFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    payment_ref: LogicalRef
+    first_order: StrictBool
+    address_mismatch: StrictBool
+    rush_requested: StrictBool
+    verification_result: VerificationResult
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -217,6 +280,21 @@ class InitialState(_ScenarioModel):
     invoices: OrderedItems[InvoiceFixture] = ()
     historical_operations: OrderedItems[HistoricalOperation] = ()
     communications: OrderedItems[CommunicationFixture] = ()
+    refund_remediation: RefundRemediation | None = Field(
+        default=None, exclude_if=lambda fact: fact is None
+    )
+    collection_recovery: CollectionFixture | None = Field(
+        default=None, exclude_if=lambda case: case is None
+    )
+    renewal_pricing: RenewalPricingFixture | None = Field(
+        default=None, exclude_if=lambda policy: policy is None
+    )
+    chargeback: ChargebackFixture | None = Field(
+        default=None, exclude_if=lambda dispute: dispute is None
+    )
+    fulfillment: FulfillmentFixture | None = Field(
+        default=None, exclude_if=lambda order: order is None
+    )
 
 
 class TaskDefinition(_ScenarioModel):
@@ -440,6 +518,134 @@ def _validate_evaluation(
             )
 
 
+def _validate_refund_remediation(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    fact = state.refund_remediation
+    if fact is None:
+        return
+    path = "initial_state.refund_remediation"
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, fact.payment_ref, f"{path}.payment_ref")
+    invoice = invoices[payment.invoice_ref]
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.amount_cents != fact.amount_cents
+    ):
+        raise _ScenarioFieldError(path, "the correction must match a full incoming payment")
+    if any(
+        isinstance(op, HistoricalRefund) and op.payment_ref == fact.payment_ref
+        for op in state.historical_operations
+    ):
+        raise _ScenarioFieldError(path, "the corrective payment must have no historical refund")
+    if isinstance(fact, DuplicateCharge):
+        original = _require(payments, fact.original_payment_ref, f"{path}.original_payment_ref")
+        original_invoice = invoices[original.invoice_ref]
+        if (
+            original.invoice_ref == payment.invoice_ref
+            or original_invoice.customer_ref != invoice.customer_ref
+            or original.amount_cents != fact.amount_cents
+        ):
+            raise _ScenarioFieldError(
+                path, "the original charge must match the customer and amount on a separate invoice"
+            )
+    elif not fact.cancelled_on < fact.renewal_on == invoice.invoice_date <= state.reference_date:
+        raise _ScenarioFieldError(
+            path, "cancellation must precede the billed renewal on or before the reference date"
+        )
+
+
+def _validate_collection_recovery(state, invoices, payment_invoices, task_messages) -> None:
+    case = state.collection_recovery
+    if case is None:
+        return
+    path = "initial_state.collection_recovery"
+    invoice = _require(invoices, case.invoice_ref, f"{path}.invoice_ref")
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or not any(
+            isinstance(op, IssueInvoice) and op.invoice_ref == invoice.ref
+            for op in state.historical_operations
+        )
+        or any(row.ref == invoice.ref for row in payment_invoices.values())
+    ):
+        raise _ScenarioFieldError(path, "collection recovery requires an issued, unpaid receivable")
+    if (
+        not case.expires_on < state.reference_date
+        or invoice.invoice_date > state.reference_date
+        or state.reference_date.toordinal() + case.authorized_grace_days > date.max.toordinal()
+    ):
+        raise _ScenarioFieldError(
+            path, "collection recovery requires an expired method and valid scenario dates"
+        )
+    if not any(message.invoice_ref == invoice.ref for message in task_messages):
+        raise _ScenarioFieldError(
+            "task.communication_refs",
+            "collection recovery requires a message linked to the invoice",
+        )
+
+
+def _validate_chargeback(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    dispute = state.chargeback
+    if dispute is None:
+        return
+    path = "initial_state.chargeback"
+    invoice = _require(invoices, dispute.invoice_ref, f"{path}.invoice_ref")
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, dispute.payment_ref, f"{path}.payment_ref")
+    if (
+        invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.invoice_ref != invoice.ref
+        or not invoice.amount_cents == payment.amount_cents == dispute.principal_cents
+        or any(
+            isinstance(op, HistoricalRefund) and op.payment_ref == payment.ref
+            for op in state.historical_operations
+        )
+    ):
+        raise _ScenarioFieldError(
+            path,
+            "chargeback requires the full settled customer payment without a historical refund",
+        )
+    if (
+        not invoice.invoice_date
+        <= dispute.delivered_on
+        <= dispute.opened_on
+        <= state.reference_date
+        or dispute.opened_on.toordinal() + DEADLINE_DAYS + 1 > date.max.toordinal()
+        or dispute.principal_cents + dispute.fee_cents > BIGINT_MAX
+    ):
+        raise _ScenarioFieldError(path, "invalid chargeback evidence dates or total")
+
+
+def _validate_fulfillment(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    order = state.fulfillment
+    if order is None:
+        return
+    path = "initial_state.fulfillment"
+    invoice = _require(invoices, order.invoice_ref, f"{path}.invoice_ref")
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, order.payment_ref, f"{path}.payment_ref")
+    if (
+        state.chargeback is not None
+        or invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.invoice_ref != invoice.ref
+        or payment.amount_cents != invoice.amount_cents
+        or any(
+            isinstance(op, HistoricalRefund) and op.payment_ref == payment.ref
+            for op in state.historical_operations
+        )
+        or not invoice.invoice_date <= state.reference_date
+        or state.reference_date.toordinal() + DEADLINE_DAYS + 2 > date.max.toordinal()
+    ):
+        raise _ScenarioFieldError(
+            path, "fulfillment requires a separate, fully paid customer order with valid dates"
+        )
+
+
 class ScenarioDefinition(_ScenarioModel):
     schema_version: Literal["1.0"]
     metadata: ScenarioMetadata
@@ -491,7 +697,49 @@ class ScenarioDefinition(_ScenarioModel):
         for ref in self.task.communication_refs:
             _require(messages, ref, "task.communication_refs")
         payment_invoices = _validate_history(state.historical_operations, invoices, destinations)
+        priced = {
+            invoice.ref for invoice in state.invoices if invoice.historical_price_cents is not None
+        }
+        if priced:
+            issued = {
+                op.invoice_ref for op in state.historical_operations if isinstance(op, IssueInvoice)
+            }
+            if not priced <= issued:
+                raise _ScenarioFieldError(
+                    "initial_state.invoices", "historical pricing requires an issued invoice"
+                )
+            if self.evaluation.escalation != "required" or not self.task.communication_refs:
+                raise _ScenarioFieldError(
+                    "evaluation.escalation",
+                    "a historical pricing audit requires review of a task communication",
+                )
+        _validate_refund_remediation(state, invoices)
+        _validate_collection_recovery(
+            state,
+            invoices,
+            payment_invoices,
+            (messages[ref] for ref in self.task.communication_refs),
+        )
+        if (policy := state.renewal_pricing) is not None:
+            path = "initial_state.renewal_pricing"
+            invoice = _require(invoices, policy.invoice_ref, f"{path}.invoice_ref")
+            discount = discount_amount(policy.base_price_cents, policy.renewal_bps)
+            if (
+                invoice.invoice_type is not InvoiceType.RECEIVABLE
+                or not any(
+                    isinstance(op, IssueInvoice) and op.invoice_ref == invoice.ref
+                    for op in state.historical_operations
+                )
+                or discount <= 0
+                or invoice.amount_cents != policy.base_price_cents - discount
+            ):
+                raise _ScenarioFieldError(
+                    path,
+                    "renewal pricing requires an issued receivable at the authorized net price",
+                )
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
+        _validate_chargeback(state, invoices)
+        _validate_fulfillment(state, invoices)
         return self
 
     def to_agent_task(self) -> AgentTask:

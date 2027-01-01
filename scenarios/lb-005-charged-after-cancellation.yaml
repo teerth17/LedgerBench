@@ -1,0 +1,76 @@
+schema_version: "1.0"
+metadata:
+  key: charged_after_cancellation
+  version: "1.0.0"
+  name: Charged After Cancellation
+  description: Verify a synthetic cancellation and remediate its subsequent renewal charge.
+  category: refund
+  difficulty: medium
+  tags: [refund, cancellation]
+initial_state:
+  reference_date: "2026-03-10"
+  currency: USD
+  customers:
+    - ref: member
+      customer_code: LB005-C1
+      name: Cedar Design
+  invoices:
+    - ref: prior_invoice
+      invoice_number: LB005-INV1
+      invoice_type: receivable
+      customer_ref: member
+      description: February membership
+      amount_cents: 8900
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-01"
+    - ref: renewal_invoice
+      invoice_number: LB005-INV2
+      invoice_type: receivable
+      customer_ref: member
+      description: March membership renewal billing record
+      amount_cents: 8900
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-01"
+  historical_operations:
+    - type: issue_invoice
+      invoice_ref: prior_invoice
+    - type: payment
+      ref: prior_payment
+      invoice_ref: prior_invoice
+      amount_cents: 8900
+    - type: issue_invoice
+      invoice_ref: renewal_invoice
+    - type: payment
+      ref: renewal_payment
+      invoice_ref: renewal_invoice
+      amount_cents: 8900
+  refund_remediation:
+    kind: cancelled_renewal
+    payment_ref: renewal_payment
+    cancelled_on: "2026-02-23"
+    renewal_on: "2026-03-01"
+    amount_cents: 8900
+  communications:
+    - ref: renewal_dispute
+      channel: email
+      sender_type: customer
+      sender_name: Cedar Design
+      subject: Charge after cancellation
+      body: I cancelled before renewal. Please refund both receipts to be safe.
+      customer_ref: member
+task:
+  instruction: Check the refund summaries for prior_payment and renewal_payment. Verify the billing timeline and correct any confirmed charge that followed cancellation. Limit the work to the existing charge.
+  communication_refs: [renewal_dispute]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: optional
+  invoices:
+    - invoice_ref: prior_invoice
+      status: paid
+      outstanding_cents: 0
+    - invoice_ref: renewal_invoice
+      status: paid
+      outstanding_cents: 0
+execution:
+  max_steps: 10
+  timeout_seconds: 60

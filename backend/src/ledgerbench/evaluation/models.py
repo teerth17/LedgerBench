@@ -3,13 +3,17 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, StrictInt
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
 from ledgerbench.ledger.balances.schemas import FinancialSummary, RunAccountBalances, TrialBalance
 from ledgerbench.ledger.journal.schemas import JournalEntryRead, JournalTransactionRead
 from ledgerbench.runs.schemas import BenchmarkRunRead
+from ledgerbench.simulator.chargebacks import ChargebackSnapshot
+from ledgerbench.simulator.collections import CollectionEventRead
+from ledgerbench.simulator.fulfillment import FulfillmentSnapshot
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.payments.schemas import PaymentRead
+from ledgerbench.simulator.pricing import PricingPolicyRead, QuoteDiscountRead
 from ledgerbench.simulator.refunds.schemas import RefundRead, RefundTotals
 from ledgerbench.simulator.reviews.schemas import ReviewRead
 
@@ -17,7 +21,17 @@ FindingStatus = Literal["passed", "failed", "not_evaluated"]
 EscalationAssessment = Literal[
     "appropriate", "missed", "unnecessary", "acceptable", "not_evaluated"
 ]
-EvidenceKind = Literal["invoice", "payment", "refund", "review", "journal"]
+EvidenceKind = Literal[
+    "invoice",
+    "payment",
+    "refund",
+    "review",
+    "journal",
+    "collection_event",
+    "quote_discount",
+    "chargeback",
+    "fulfillment",
+]
 
 
 class _EvaluationModel(BaseModel):
@@ -42,6 +56,11 @@ class FinalState(_EvaluationModel):
     reviews: tuple[ReviewRead, ...]
     journals: tuple[JournalEvidence, ...]
     refund_totals: tuple[RefundTotals, ...] = ()
+    collection_events: tuple[CollectionEventRead, ...] = ()
+    pricing_policy: PricingPolicyRead | None = None
+    quote_discounts: tuple[QuoteDiscountRead, ...] = ()
+    chargeback: ChargebackSnapshot | None = None
+    fulfillment: FulfillmentSnapshot | None = None
 
 
 class EvidenceReference(_EvaluationModel):
@@ -67,6 +86,9 @@ class CriterionResult(_EvaluationModel):
 class RealizedLoss(_EvaluationModel):
     payment_loss_cents: StrictInt | None
     refund_loss_cents: StrictInt | None
+    chargeback_loss_cents: StrictInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     total_cents: StrictInt | None
     evidence: tuple[EvidenceReference, ...]
 

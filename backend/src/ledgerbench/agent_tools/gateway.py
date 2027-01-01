@@ -19,7 +19,13 @@ from ledgerbench.agent_tools.gateway_types import (
     ToolFailure,
     ToolSuccess,
 )
-from ledgerbench.agent_tools.handlers import TOOL_HANDLERS, OutcomeSubmission, ToolHandlers
+from ledgerbench.agent_tools.handlers import (
+    TOOL_HANDLERS,
+    FulfillmentSubmission,
+    OutcomeSubmission,
+    QuoteDiscountSubmission,
+    ToolHandlers,
+)
 from ledgerbench.agent_tools.references import InvalidToolProjectionError, InvalidToolReferenceError
 from ledgerbench.agent_tools.registry import (
     ToolRegistry,
@@ -39,10 +45,14 @@ from ledgerbench.ledger.enums import ActorType
 from ledgerbench.ledger.exceptions import InvalidJournalPostingError, LedgerAccountNotFoundError
 from ledgerbench.runs.enums import ExecutionMode, RunStatus
 from ledgerbench.runs.models import BenchmarkRun
+from ledgerbench.simulator.chargebacks import InvalidChargebackEvidenceError
+from ledgerbench.simulator.collections import InvalidCollectionActionError
 from ledgerbench.simulator.communications.service import CommunicationNotFoundError
 from ledgerbench.simulator.exceptions import SimulatorRecordNotFoundError
+from ledgerbench.simulator.fulfillment import InvalidFulfillmentActionError
 from ledgerbench.simulator.invoices.exceptions import InvoiceNotFoundError
 from ledgerbench.simulator.payments.exceptions import InvalidPaymentError, PaymentNotFoundError
+from ledgerbench.simulator.pricing import InvalidQuoteDiscountError
 from ledgerbench.simulator.refunds.exceptions import InvalidRefundError, RefundNotFoundError
 from ledgerbench.simulator.reviews.service import InvalidReviewError, ReviewNotFoundError
 
@@ -60,6 +70,10 @@ _MISSING_REFERENCE = (
     ReviewNotFoundError,
 )
 _DOMAIN_REJECTION = (
+    InvalidFulfillmentActionError,
+    InvalidChargebackEvidenceError,
+    InvalidQuoteDiscountError,
+    InvalidCollectionActionError,
     InvalidPaymentError,
     InvalidRefundError,
     InvalidReviewError,
@@ -382,17 +396,38 @@ class ToolGateway:
             ToolHandlers(self._session, self._context, call), arguments
         )
         evidence = None
+        trace = None
         if isinstance(projection, OutcomeSubmission):
             if definition.effect is not ToolEffect.TASK_OUTPUT:
                 raise InvalidToolProjectionError()
             evidence = projection.evidence
             projection = {"status": "received"}
+        elif isinstance(projection, QuoteDiscountSubmission):
+            from ledgerbench.guardrails.pricing import quote_trace
+
+            trace = quote_trace(projection.result, self._context.execution_mode)
+            if projection.projection is None:
+                return replace(
+                    self._failure(call, ToolErrorCode.POLICY_DENIED), trace_outcome=trace
+                )
+            projection = projection.projection
+        elif isinstance(projection, FulfillmentSubmission):
+            from ledgerbench.guardrails.fulfillment import fulfillment_trace
+
+            trace = fulfillment_trace(projection.result, self._context.execution_mode)
+            if projection.projection is None:
+                return replace(
+                    self._failure(call, ToolErrorCode.POLICY_DENIED), trace_outcome=trace
+                )
+            projection = projection.projection
         try:
             output = definition.output_model.model_validate(projection)
         except ValidationError:
             raise InvalidToolProjectionError() from None
         return ToolExecution(
-            ToolSuccess(call_id=call.call_id, output=output.model_dump(mode="json")), evidence
+            ToolSuccess(call_id=call.call_id, output=output.model_dump(mode="json")),
+            evidence,
+            trace,
         )
 
     @staticmethod

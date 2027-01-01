@@ -12,10 +12,14 @@ from ledgerbench.runs.exceptions import BenchmarkRunNotFoundError
 from ledgerbench.runs.models import BenchmarkRun
 from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
+from ledgerbench.simulator.chargebacks import read_chargeback
+from ledgerbench.simulator.collections import read_collection_events
+from ledgerbench.simulator.fulfillment import read_fulfillment
 from ledgerbench.simulator.invoices.models import Invoice
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.models import Payment
 from ledgerbench.simulator.payments.schemas import PaymentRead
+from ledgerbench.simulator.pricing import read_pricing_policy, read_quote_discounts
 from ledgerbench.simulator.refunds.models import Refund
 from ledgerbench.simulator.refunds.schemas import RefundRead
 from ledgerbench.simulator.refunds.service import RefundService
@@ -75,6 +79,16 @@ def _read_final_state(
     )
     if initialization.baseline.opening_journal_id is not None:
         journal_ids.add(initialization.baseline.opening_journal_id)
+    dispute = initialization.chargeback or initialization.fulfillment
+    chargeback = (
+        read_chargeback(session, run_id, dispute.invoice_id) if dispute is not None else None
+    )
+    if (
+        chargeback is not None
+        and chargeback.resolution is not None
+        and chargeback.resolution.journal_transaction_id is not None
+    ):
+        journal_ids.add(chargeback.resolution.journal_transaction_id)
     journal_repository = JournalRepository(session)
     journals = tuple(
         JournalEvidence(
@@ -93,6 +107,7 @@ def _read_final_state(
     ledger = LedgerBalanceService(session)
     historic = set(initialization.references.payments.values())
     refund_service = RefundService(session)
+    pricing = initialization.pricing_policy
     return FinalState(
         run=BenchmarkRunRead.model_validate(run),
         balances=ledger.get_run_balances(run_id),
@@ -106,4 +121,17 @@ def _read_final_state(
         refund_totals=tuple(
             refund_service.totals(run_id, row.id) for row in payments if row.id in historic
         ),
+        collection_events=read_collection_events(session, run_id)
+        if initialization.collection is not None
+        else (),
+        pricing_policy=read_pricing_policy(session, run_id, pricing.invoice_id)
+        if pricing is not None
+        else None,
+        quote_discounts=read_quote_discounts(session, run_id, pricing.invoice_id)
+        if pricing is not None
+        else (),
+        chargeback=chargeback,
+        fulfillment=read_fulfillment(session, run_id, initialization.fulfillment.invoice_id)
+        if initialization.fulfillment is not None
+        else None,
     )

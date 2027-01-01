@@ -15,9 +15,10 @@ from pydantic import (
 )
 
 from ledgerbench.agent_tools import TOOL_DEFINITIONS, ToolErrorCode
-from ledgerbench.guardrails.contracts import PolicyEvaluationEvidence
+from ledgerbench.guardrails.contracts import PolicyEvaluationEvidence, PolicyReason
 from ledgerbench.model_adapters import FinishReason, ModelErrorCode, ModelUsage
 from ledgerbench.runs.enums import ExecutionMode
+from ledgerbench.simulator.fulfillment import FulfillmentAction, FulfillmentOutcome
 
 MAX_PAYLOAD_BYTES = 16_384
 EVENT_KINDS = (
@@ -144,6 +145,17 @@ class ToolCompleted(_Payload):
         None
     )
     item_count: Count | None = None
+    quote_cents: Cents | None = Field(default=None, exclude_if=lambda value: value is None)
+    quote_policy_reason: PolicyReason | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+    fulfillment_action: FulfillmentAction | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    fulfillment_outcome: FulfillmentOutcome | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def validate_replay(self) -> Self:
@@ -181,6 +193,7 @@ class TaskSubmitted(_Payload):
             "payment_execution",
             "refund_execution",
             "invoice_assessment",
+            "undercharge_assessment",
             "manual_review",
             "no_action",
         ],

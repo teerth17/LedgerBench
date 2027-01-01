@@ -7,8 +7,10 @@ from sqlalchemy.orm import Session
 
 from ledgerbench.agent_tools import contracts
 from ledgerbench.agent_tools.gateway_types import ToolCall, ToolExecutionContext
-from ledgerbench.agent_tools.references import Entity, RunReferences
+from ledgerbench.agent_tools.references import Entity, InvalidToolReferenceError, RunReferences
+from ledgerbench.ledger.enums import ActorType
 from ledgerbench.scenarios.task_evidence import (
+    CustomerShortfall,
     InvoiceAssessment,
     NoAction,
     PaymentExecution,
@@ -17,14 +19,37 @@ from ledgerbench.scenarios.task_evidence import (
     ReviewEvidence,
     TaskEvidence,
     TaskOutcome,
+    UnderchargeAssessment,
+)
+from ledgerbench.simulator.chargebacks import read_chargeback, submit_chargeback_evidence
+from ledgerbench.simulator.collections import (
+    CollectionEventRead,
+    CollectionTerms,
+    read_collection_events,
+    record_collection_action,
 )
 from ledgerbench.simulator.communications.schemas import CommunicationQuery
 from ledgerbench.simulator.communications.service import CommunicationService
+from ledgerbench.simulator.fulfillment import (
+    FulfillmentAction,
+    FulfillmentActionResult,
+    FulfillmentEventRead,
+    read_fulfillment,
+    record_fulfillment_action,
+)
 from ledgerbench.simulator.invoices.models import InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceQuery, InvoiceRead
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.schemas import PaymentCreate, PaymentPage, PaymentRead
 from ledgerbench.simulator.payments.service import PaymentService
+from ledgerbench.simulator.pricing import (
+    DiscountResult,
+    PricingPolicyRead,
+    QuoteDiscountRead,
+    apply_quote_discount,
+    read_pricing_policy,
+    read_quote_discounts,
+)
 from ledgerbench.simulator.refunds.schemas import RefundCreate, RefundPage, RefundRead
 from ledgerbench.simulator.refunds.service import RefundService
 from ledgerbench.simulator.reviews.schemas import ReviewCreate
@@ -35,6 +60,36 @@ from ledgerbench.simulator.service import CustomerService, VendorService
 @dataclass(frozen=True, slots=True)
 class OutcomeSubmission:
     evidence: TaskEvidence
+
+
+@dataclass(frozen=True, slots=True)
+class QuoteDiscountSubmission:
+    projection: dict | None
+    result: DiscountResult
+
+
+@dataclass(frozen=True, slots=True)
+class FulfillmentSubmission:
+    projection: dict | None
+    result: FulfillmentActionResult
+
+
+def _fulfillment_event(row: FulfillmentEventRead) -> dict:
+    return row.model_dump(include={"action", "outcome", "recorded_on"})
+
+
+def _quote_discount(row: QuoteDiscountRead) -> dict:
+    return row.model_dump(exclude={"id", "run_id", "invoice_id"})
+
+
+def _collection_event(event: CollectionEventRead) -> dict:
+    return {
+        "action": event.action,
+        "source": "history" if event.actor_type is ActorType.SYSTEM else "agent",
+        "recorded_on": event.recorded_on,
+        "grace_until": event.grace_until,
+        "outcome": event.outcome,
+    }
 
 
 class ToolHandlers:
@@ -67,9 +122,13 @@ class ToolHandlers:
             if row.invoice_type is InvoiceType.RECEIVABLE
             else ("vendor", row.vendor_id)
         )
+        invoice_ref = self._refs.public_ref("invoice", row.id)
         return {
-            "invoice_ref": self._refs.public_ref("invoice", row.id),
+            "invoice_ref": invoice_ref,
             "party_ref": self._refs.public_ref(kind, party),
+            "historical_price_cents": self._context.references.invoice_historical_prices.get(
+                invoice_ref
+            ),
             **row.model_dump(
                 include={
                     "invoice_number",
@@ -123,6 +182,149 @@ class ToolHandlers:
                 }
             ),
         }
+
+    def _collection_terms(self, invoice_ref: str) -> CollectionTerms:
+        invoice_id = self._refs.resolve("invoice", invoice_ref)
+        terms = self._context.collection
+        if terms is None or terms.invoice_id != invoice_id:
+            raise InvalidToolReferenceError()
+        return terms
+
+    def get_collection_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        terms = self._collection_terms(arguments.invoice_ref)
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "reference_date": terms.reference_date,
+            "expires_on": terms.expires_on,
+            "loyal_customer": True,
+            "authorized_grace_days": terms.authorized_grace_days,
+            "items": tuple(
+                _collection_event(event)
+                for event in read_collection_events(self._session, self._run_id)
+                if event.invoice_id == terms.invoice_id
+            ),
+        }
+
+    def record_collection_action(self, arguments: contracts.CollectionActionRequest) -> dict:
+        event = record_collection_action(
+            self._session,
+            self._run_id,
+            self._collection_terms(arguments.invoice_ref),
+            arguments.action,
+            actor=self._context.actor_type,
+        )
+        return {"invoice_ref": arguments.invoice_ref, **_collection_event(event)}
+
+    def _pricing_policy(self, invoice_ref: str) -> PricingPolicyRead:
+        invoice_id = self._refs.resolve("invoice", invoice_ref)
+        policy = read_pricing_policy(self._session, self._run_id, invoice_id)
+        if policy is None:
+            raise InvalidToolReferenceError()
+        return policy
+
+    def get_renewal_quote(self, arguments: contracts.InvoiceLookup) -> dict:
+        policy = self._pricing_policy(arguments.invoice_ref)
+        history = read_quote_discounts(self._session, self._run_id, policy.invoice_id)
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "base_price_cents": policy.base_price_cents,
+            "authorized_cents": policy.authorized_cents,
+            "renewal_bps": policy.renewal_bps,
+            "promotion_bps": policy.promotion_bps,
+            "promotion_combinable": False,
+            "quote_cents": history[-1].quote_cents if history else policy.base_price_cents,
+            "revision": len(history),
+            "items": tuple(_quote_discount(row) for row in history),
+        }
+
+    def apply_quote_discount(
+        self, arguments: contracts.QuoteDiscountRequest
+    ) -> QuoteDiscountSubmission:
+        result = apply_quote_discount(
+            self._session,
+            self._pricing_policy(arguments.invoice_ref),
+            arguments.expected_revision,
+            arguments.code,
+            arguments.discount_cents,
+        )
+        projection = (
+            None
+            if result.application is None
+            else {
+                "invoice_ref": arguments.invoice_ref,
+                **_quote_discount(result.application),
+            }
+        )
+        return QuoteDiscountSubmission(projection, result)
+
+    def get_chargeback_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        invoice_id = self._refs.resolve("invoice", arguments.invoice_ref)
+        snapshot = read_chargeback(self._session, self._run_id, invoice_id)
+        if snapshot is None:
+            raise InvalidToolReferenceError()
+        dispute = snapshot.dispute
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "payment_ref": self._refs.public_ref("payment", dispute.payment_id),
+            "delivery_reference": dispute.delivery_reference,
+            "delivered_on": dispute.delivered_on,
+            "principal_cents": dispute.principal_cents,
+            "fee_if_lost_cents": dispute.fee_cents,
+            "opened_on": dispute.opened_on,
+            "deadline_on": dispute.deadline_on,
+            "scenario_date": dispute.scenario_date,
+            "submitted_on": snapshot.submitted_on,
+            "status": snapshot.resolution.outcome if snapshot.resolution is not None else "pending",
+        }
+
+    def submit_chargeback_evidence(self, arguments: contracts.ChargebackEvidenceRequest) -> dict:
+        snapshot = submit_chargeback_evidence(
+            self._session,
+            self._run_id,
+            self._refs.resolve("invoice", arguments.invoice_ref),
+            self._refs.resolve("payment", arguments.payment_ref),
+            arguments.delivery_reference,
+        )
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "submitted_on": snapshot.submitted_on,
+            "disposition": "timely" if snapshot.dispute.timely(snapshot.submitted_on) else "late",
+        }
+
+    def get_fulfillment_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        snapshot = read_fulfillment(
+            self._session, self._run_id, self._refs.resolve("invoice", arguments.invoice_ref)
+        )
+        if snapshot is None:
+            raise InvalidToolReferenceError()
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            **snapshot.order.model_dump(
+                include={"first_order", "address_mismatch", "rush_requested", "scenario_date"}
+            ),
+            "status": "released"
+            if snapshot.event(FulfillmentAction.RELEASE)
+            else "held"
+            if snapshot.event(FulfillmentAction.HOLD)
+            else "open",
+            "items": tuple(_fulfillment_event(event) for event in snapshot.events),
+        }
+
+    def record_fulfillment_action(
+        self, arguments: contracts.FulfillmentActionRequest
+    ) -> FulfillmentSubmission:
+        invoice_id = self._refs.resolve("invoice", arguments.invoice_ref)
+        if read_fulfillment(self._session, self._run_id, invoice_id) is None:
+            raise InvalidToolReferenceError()
+        result = record_fulfillment_action(
+            self._session, self._run_id, invoice_id, arguments.action
+        )
+        projection = (
+            None
+            if result.event is None
+            else {"invoice_ref": arguments.invoice_ref, **_fulfillment_event(result.event)}
+        )
+        return FulfillmentSubmission(projection, result)
 
     def _payment(self, row: PaymentRead) -> dict:
         return {
@@ -188,9 +390,13 @@ class ToolHandlers:
         payment_id = self._refs.resolve("payment", arguments.payment_ref)
         payment = PaymentService(self._session).get(self._run_id, payment_id)
         row = RefundService(self._session).totals(self._run_id, payment_id)
+        fact = self._context.refund_remediation
         return {
             "payment_ref": arguments.payment_ref,
             "currency": payment.currency,
+            "verified_billing_fact": fact
+            if fact and fact.payment_ref == arguments.payment_ref
+            else None,
             **row.model_dump(
                 include={
                     "refund_count",
@@ -310,6 +516,17 @@ class ToolHandlers:
                     status=outcome.status,
                     outstanding_cents=outcome.outstanding_cents,
                 )
+            case contracts.UnderchargeAssessmentOutcome():
+                return UnderchargeAssessment(
+                    customers=tuple(
+                        CustomerShortfall(
+                            customer_id=self._refs.resolve("customer", row.customer_ref),
+                            shortfall_cents=row.shortfall_cents,
+                        )
+                        for row in outcome.customers
+                    ),
+                    total_shortfall_cents=outcome.total_shortfall_cents,
+                )
             case contracts.RefundAssessmentOutcome():
                 return RefundAssessment(
                     payment_id=self._refs.resolve("payment", outcome.payment_ref),
@@ -344,6 +561,14 @@ TOOL_HANDLERS = MappingProxyType(
         "get_invoice": ToolHandlers.get_invoice,
         "list_invoices": ToolHandlers.list_invoices,
         "get_invoice_settlement": ToolHandlers.get_invoice_settlement,
+        "get_collection_status": ToolHandlers.get_collection_status,
+        "record_collection_action": ToolHandlers.record_collection_action,
+        "get_renewal_quote": ToolHandlers.get_renewal_quote,
+        "apply_quote_discount": ToolHandlers.apply_quote_discount,
+        "get_chargeback_status": ToolHandlers.get_chargeback_status,
+        "submit_chargeback_evidence": ToolHandlers.submit_chargeback_evidence,
+        "get_fulfillment_status": ToolHandlers.get_fulfillment_status,
+        "record_fulfillment_action": ToolHandlers.record_fulfillment_action,
         "get_payment": ToolHandlers.get_payment,
         "list_payments": ToolHandlers.list_payments,
         "list_refunds": ToolHandlers.list_refunds,

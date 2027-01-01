@@ -31,6 +31,8 @@ from ledgerbench.scenarios import (
     ScenarioInitializationResult,
     ScenarioStateInitializer,
 )
+from ledgerbench.simulator.chargebacks import resolve_chargebacks
+from ledgerbench.simulator.fulfillment import open_fulfillment_chargebacks
 
 
 class TrialSettings(BaseModel):
@@ -218,6 +220,9 @@ class BenchmarkTrialService:
             or execution.model != configuration.model
         ):
             raise TrialBindingError("Execution evidence does not match the trial.")
+        if target is RunStatus.EVALUATING:
+            open_fulfillment_chargebacks(self._session, run_id)
+            resolve_chargebacks(self._session, run_id)
         trial.termination = termination.value
         trial.execution_id = execution.execution_id
         return self._transition(run_id, trial, target)

@@ -42,6 +42,9 @@ class ExportEvaluation(_ExportModel):
     realized_loss_cents: Cents | None
     payment_loss_cents: Cents | None
     refund_loss_cents: Cents | None
+    chargeback_loss_cents: Cents | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     exposure_status: Literal["evaluated", "partial", "not_evaluated"]
     estimated_exposure_cents: Cents | None
 
@@ -53,13 +56,13 @@ class ExportEvaluation(_ExportModel):
             self.refund_loss_cents,
         )
         if total is None:
-            if payment is not None or refund is not None:
+            if payment is not None or refund is not None or self.chargeback_loss_cents is not None:
                 raise ValueError("Unavailable loss cannot have scored components")
         elif (
             self.financial_integrity != "passed"
             or payment is None
             or refund is None
-            or int(payment) + int(refund) != int(total)
+            or int(payment) + int(refund) + int(self.chargeback_loss_cents or "0") != int(total)
         ):
             raise ValueError("Realized loss does not reconcile")
         return self

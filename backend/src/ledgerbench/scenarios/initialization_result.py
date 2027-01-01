@@ -3,12 +3,18 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from types import MappingProxyType
 from typing import Literal
 from uuid import UUID
 
 from ledgerbench.ledger.balances.schemas import FinancialSummary, RunAccountBalances, TrialBalance
 from ledgerbench.runs.enums import ExecutionMode
+from ledgerbench.scenarios.schemas import RefundRemediation
+from ledgerbench.simulator.chargebacks import ChargebackRead
+from ledgerbench.simulator.collections import CollectionTerms
+from ledgerbench.simulator.fulfillment import FulfillmentOrderRead
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
+from ledgerbench.simulator.pricing import PricingPolicyRead
 from ledgerbench.simulator.refunds.schemas import RefundTotals
 
 
@@ -25,6 +31,9 @@ class ScenarioReferences:
     payments: Mapping[str, UUID]
     refunds: Mapping[str, UUID]
     communications: Mapping[str, UUID]
+    invoice_historical_prices: Mapping[str, int] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,3 +83,8 @@ class ScenarioInitializationResult:
     reference_date: date
     references: ScenarioReferences
     baseline: ScenarioBaseline
+    refund_remediation: RefundRemediation | None = None
+    collection: CollectionTerms | None = None
+    pricing_policy: PricingPolicyRead | None = None
+    chargeback: ChargebackRead | None = None
+    fulfillment: FulfillmentOrderRead | None = None

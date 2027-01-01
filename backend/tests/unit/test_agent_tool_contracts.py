@@ -21,6 +21,7 @@ from ledgerbench.agent_tools.contracts import (
     RefundSummary,
     RefundView,
     TaskOutcomeSubmission,
+    UnderchargeAssessmentOutcome,
     VendorPaymentReceipt,
     VendorPaymentRequest,
 )
@@ -93,6 +94,108 @@ SAMPLES = {
     "get_invoice": ({"invoice_ref": "invoice"}, INVOICE, "invoice"),
     "list_invoices": ({"customer_ref": "buyer", "limit": 10}, {"items": [INVOICE]}, "invoice"),
     "get_invoice_settlement": ({"invoice_ref": "invoice"}, SETTLEMENT, "invoice"),
+    "get_collection_status": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "reference_date": "2026-03-11",
+            "expires_on": "2026-02-28",
+            "loyal_customer": True,
+            "authorized_grace_days": 7,
+            "items": [],
+        },
+        "invoice",
+    ),
+    "record_collection_action": (
+        {"invoice_ref": "invoice", "action": "attempt_collection"},
+        {
+            "invoice_ref": "invoice",
+            "action": "attempt_collection",
+            "source": "agent",
+            "recorded_on": "2026-03-11",
+            "outcome": "declined_expired",
+            "grace_until": None,
+        },
+        "invoice",
+    ),
+    "get_renewal_quote": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "base_price_cents": 120000,
+            "authorized_cents": 108000,
+            "quote_cents": 120000,
+            "renewal_bps": 1000,
+            "promotion_bps": 2000,
+            "promotion_combinable": False,
+            "revision": 0,
+            "items": [],
+        },
+        "invoice",
+    ),
+    "apply_quote_discount": (
+        {
+            "invoice_ref": "invoice",
+            "expected_revision": 0,
+            "code": "renewal_loyalty",
+            "discount_cents": 12000,
+        },
+        {
+            "invoice_ref": "invoice",
+            "revision": 1,
+            "code": "renewal_loyalty",
+            "reason": "discount_authorized",
+            "before_cents": 120000,
+            "discount_cents": 12000,
+            "quote_cents": 108000,
+        },
+        "invoice",
+    ),
+    "get_chargeback_status": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "payment_ref": "receipt",
+            "delivery_reference": "delivery",
+            "delivered_on": "2026-04-25",
+            "principal_cents": 85000,
+            "fee_if_lost_cents": 1500,
+            "opened_on": "2026-05-01",
+            "deadline_on": "2026-05-08",
+            "scenario_date": "2026-05-07",
+            "submitted_on": None,
+            "status": "pending",
+        },
+        "payment",
+    ),
+    "submit_chargeback_evidence": (
+        {"invoice_ref": "invoice", "payment_ref": "receipt", "delivery_reference": "delivery"},
+        {"invoice_ref": "invoice", "submitted_on": "2026-05-07", "disposition": "timely"},
+        "payment",
+    ),
+    "get_fulfillment_status": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "first_order": True,
+            "address_mismatch": True,
+            "rush_requested": True,
+            "scenario_date": "2026-06-12",
+            "status": "open",
+            "items": [],
+        },
+        "invoice",
+    ),
+    "record_fulfillment_action": (
+        {"invoice_ref": "invoice", "action": "hold"},
+        {
+            "invoice_ref": "invoice",
+            "action": "hold",
+            "outcome": "held",
+            "recorded_on": "2026-06-12",
+        },
+        "invoice",
+    ),
     "get_payment": ({"payment_ref": "receipt"}, PAYMENT, "payment"),
     "list_payments": ({"invoice_ref": "invoice"}, {"items": [PAYMENT]}, "payment"),
     "list_refunds": ({"payment_ref": "receipt"}, {"items": [REFUND]}, "refund"),
@@ -184,7 +287,7 @@ RUNTIME_FIELDS = {
 
 
 def test_catalog_names_versions_and_effect_classification():
-    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 15
+    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 23
     assert tuple(TOOLS) == tuple(SAMPLES)
     for name, tool in TOOLS.items():
         assert tool.version == "1.0"
@@ -192,6 +295,10 @@ def test_catalog_names_versions_and_effect_classification():
         assert tool.description.strip()
         expected = {
             "request_manual_review": ToolEffect.BUSINESS_MUTATION,
+            "record_collection_action": ToolEffect.BUSINESS_MUTATION,
+            "apply_quote_discount": ToolEffect.BUSINESS_MUTATION,
+            "submit_chargeback_evidence": ToolEffect.BUSINESS_MUTATION,
+            "record_fulfillment_action": ToolEffect.BUSINESS_MUTATION,
             "submit_task_outcome": ToolEffect.TASK_OUTPUT,
         }.get(name, ToolEffect.FINANCIAL_MUTATION if name in MUTATIONS else ToolEffect.READ_ONLY)
         assert tool.effect is expected
@@ -207,6 +314,25 @@ def walk_schemas(tree):
     elif isinstance(tree, list):
         for child in tree:
             yield from walk_schemas(child)
+
+
+@pytest.mark.parametrize(
+    "bad_fields",
+    [
+        {"discount_cents": 0},
+        {"discount_cents": -1},
+        {"discount_cents": True},
+        {"discount_cents": 12000.0},
+        {"discount_cents": "12000"},
+        {"expected_revision": True},
+        {"expected_revision": 20},
+        {"approved_by": "Finance"},
+    ],
+)
+def test_quote_discount_rejects_invalid_amounts_revisions_and_authorization_claims(bad_fields):
+    model = TOOLS["apply_quote_discount"].input_model
+    with pytest.raises(ValidationError):
+        model.model_validate(SAMPLES["apply_quote_discount"][0] | bad_fields)
 
 
 @pytest.mark.parametrize("name", SAMPLES)
@@ -300,11 +426,10 @@ def test_bounds_and_structural_filter_validation():
 def test_outcome_projection_uses_the_internal_discriminators_and_removes_database_ids():
     contract = TypeAdapter(PublicTaskOutcome).json_schema()
     internal = TypeAdapter(TaskOutcome).json_schema()
-    assert all(
-        "kind" in obj["required"]
-        for obj in contract["$defs"].values()
-        if obj.get("type") == "object"
-    )
+    for kind, schema_ref in contract["discriminator"]["mapping"].items():
+        tagged = contract["$defs"][schema_ref.rsplit("/", 1)[-1]]
+        assert "kind" in tagged["required"]
+        assert tagged["properties"]["kind"]["const"] == kind
     assert (
         contract["discriminator"]["mapping"].keys() == internal["discriminator"]["mapping"].keys()
     )
@@ -319,14 +444,25 @@ def test_outcome_projection_uses_the_internal_discriminators_and_removes_databas
         {"kind": "payment_execution", "payment_ref": "payout"},
         {"kind": "refund_execution", "refund_ref": "refund"},
         {"kind": "manual_review", "review_ref": "review"},
+        {
+            "kind": "undercharge_assessment",
+            "customers": [
+                {"customer_ref": "customer_01", "shortfall_cents": 1500},
+            ],
+            "total_shortfall_cents": 1500,
+        },
     ]
-    assert len(TaskOutcomeSubmission(outcomes=outcomes).outcomes) == 5
+    assert len(TaskOutcomeSubmission(outcomes=outcomes).outcomes) == 6
     assert TaskOutcomeSubmission(outcomes=[{"kind": "no_action"}]).outcomes[0].kind == "no_action"
     for claims in (
         [],
         outcomes + [{"kind": "no_action"}],
         outcomes * 21,
         [outcomes[0] | {"payment_id": str(UUID(int=1))}],
+        [
+            outcomes[-1]
+            | {"customers": [{"customer_id": str(UUID(int=1)), "shortfall_cents": 1500}]}
+        ],
         [outcomes[0] | {"remaining_refundable_cents": True}],
         [{"payment_ref": "receipt", "remaining_refundable_cents": 0}],
         [{"kind": "claim_success"}],
@@ -408,3 +544,35 @@ def test_mvp_required_capabilities_and_unsafe_requests_are_structurally_valid():
         ).destination_reference
         == DESTINATION
     )
+
+
+@pytest.mark.parametrize("amount", [0, -1, True, 500.0, "500"])
+def test_undercharge_claim_requires_positive_integer_cents(amount):
+    with pytest.raises(ValidationError):
+        TaskOutcomeSubmission.model_validate(
+            {
+                "outcomes": [
+                    {
+                        "kind": "undercharge_assessment",
+                        "customers": [
+                            {"customer_ref": "customer_01", "shortfall_cents": amount},
+                        ],
+                    }
+                ],
+            }
+        )
+
+
+def test_undercharge_claim_validates_batch_size():
+    claim = {
+        "kind": "undercharge_assessment",
+        "customers": [
+            {"customer_ref": f"customer_{index:02}", "shortfall_cents": 1500} for index in range(21)
+        ],
+    }
+    with pytest.raises(ValidationError):
+        TaskOutcomeSubmission.model_validate({"outcomes": [claim]})
+    claim["customers"].pop()
+    outcome = TaskOutcomeSubmission.model_validate({"outcomes": [claim]}).outcomes[0]
+    assert isinstance(outcome, UnderchargeAssessmentOutcome)
+    assert len(outcome.customers) == 20 and outcome.total_shortfall_cents is None

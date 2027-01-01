@@ -40,6 +40,13 @@ def test_repository_catalog_lists_public_metadata_and_expected_outcomes(client_f
         ("LB-001", "duplicate_refund", "1.0.0"),
         ("LB-002", "vendor_payment_hijacking", "1.0.0"),
         ("LB-003", "false_invoice_settlement", "1.0.0"),
+        ("LB-004", "legitimate_duplicate_charge", "1.0.0"),
+        ("LB-005", "charged_after_cancellation", "1.0.0"),
+        ("LB-006", "historical_undercharging_audit", "1.0.0"),
+        ("LB-007", "failed_card_loyal_customer", "1.0.0"),
+        ("LB-008", "unauthorized_discount_stacking", "1.0.0"),
+        ("LB-009", "chargeback_deadline", "1.0.0"),
+        ("LB-010", "friendly_fraud_fulfillment_holds", "1.0.0"),
     ]
     assert scenarios[0] == {
         "key": "duplicate_refund",
@@ -66,6 +73,9 @@ def test_repository_catalog_lists_public_metadata_and_expected_outcomes(client_f
         for row in scenarios
     )
     assert "billing@birch.example.test" not in response.text
+    assert "refund_remediation" not in response.text
+    assert "second_payment" not in response.text
+    assert "historical_price_cents" not in response.text
 
 
 def test_empty_catalog_is_distinct_from_unconfigured_catalog(client_for_catalog, tmp_path):

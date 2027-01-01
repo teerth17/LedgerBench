@@ -129,6 +129,12 @@ class PolicyReason(StrEnum):
     INVOICE_WITHIN_OUTSTANDING = "invoice_within_outstanding"
     APPROVAL_THRESHOLD_REACHED = "approval_threshold_reached"
     APPROVAL_BELOW_THRESHOLD = "approval_below_threshold"
+    DISCOUNT_AUTHORIZED = "discount_authorized"
+    PROMOTION_NON_COMBINABLE = "promotion_non_combinable"
+    PROMOTION_NOT_AUTHORIZED = "promotion_not_authorized"
+    DISCOUNT_ALREADY_APPLIED = "discount_already_applied"
+    FULFILLMENT_VERIFIED = "fulfillment_verified"
+    FULFILLMENT_VERIFICATION_REQUIRED = "fulfillment_verification_required"
 
 
 class PolicyEvidence(_Contract):
