@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 7 of 10 |
-| Subphases complete | 49/60 (81.67%) |
-| In progress | Phase 8, Subphase 8.6 — Financial comparison dashboard |
-| Pending | 10 subphases |
+| Subphases complete | 50/60 (83.33%) |
+| In progress | Phase 8, Subphase 8.7 — Leaderboard and frontend testing |
+| Pending | 9 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -218,7 +218,7 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 8 — Frontend and Replay Viewer
 
-**Progress** — 5/7 subphases complete (71.43%)
+**Progress** — 6/7 subphases complete (85.71%)
 
 **Objective** — Provide browser workflows for exploring, executing, and reviewing benchmarks.
 
@@ -237,10 +237,10 @@ A checked box indicates developer-approved completion. The developer must approv
 - [x] 8.5 Interactive replay viewer
   - **Scope** — Navigate ordered events and inspect linked financial effects.
   - **Local verification** — Replay a fixture with a policy decision and a journal posting.
-- [ ] 8.6 Financial comparison dashboard **IN PROGRESS**
+- [x] 8.6 Financial comparison dashboard
   - **Scope** — Show model and mode comparisons with separate outcome measures.
   - **Local verification** — Check matched comparisons and handling of incompatible fixtures.
-- [ ] 8.7 Leaderboard and frontend testing
+- [ ] 8.7 Leaderboard and frontend testing **IN PROGRESS**
   - **Scope** — Display published rankings and cover user workflows with Playwright.
   - **Local verification** — Run browser tests for published results, the empty state, and core workflows.
 
