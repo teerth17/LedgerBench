@@ -234,7 +234,7 @@ The leaderboard reads an explicit, sanitized snapshot on the Next.js server. It 
 | Execution event trace | Store ordered run events for reconstructing tool requests, decisions, and outcomes. |
 | Deterministic evaluation engine | Compare the observed run state against versioned reference expectations and calculate scenario outcomes. |
 | Replay viewer | Present execution events and financial state changes in order, with links to related journal entries. |
-| Benchmark CLI | Expose the installed Typer command group and share package version metadata with the API. Commands that use benchmark services can be registered on the group. |
+| Benchmark CLI | Validate local scenarios with the existing loader. Use the API for run submission, status, and persisted suite results. The API owns background execution and provider credentials. |
 
 ```mermaid
 flowchart LR

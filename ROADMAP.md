@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 8 of 10 |
-| Subphases complete | 51/60 (85%) |
-| In progress | Phase 9, Subphase 9.1 — CLI foundation |
-| Pending | 8 subphases |
+| Subphases complete | 52/60 (86.67%) |
+| In progress | Phase 9, Subphase 9.2 — Benchmark commands |
+| Pending | 7 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -250,14 +250,14 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 9 — CLI and Developer Experience
 
-**Progress** — 0/4 subphases complete (0%)
+**Progress** — 1/4 subphases complete (25%)
 
 **Objective** — Make benchmarks, exports, and regressions accessible from local tooling.
 
-- [ ] 9.1 CLI foundation **IN PROGRESS**
+- [x] 9.1 CLI foundation
   - **Scope** — Create the Typer entry point and shared command configuration.
   - **Local verification** — Run CLI help and check invalid argument handling.
-- [ ] 9.2 Benchmark commands
+- [ ] 9.2 Benchmark commands **IN PROGRESS**
   - **Scope** — Validate scenarios, start runs, inspect status, and compare results.
   - **Local verification** — Exercise the commands with a local benchmark fixture.
 - [ ] 9.3 Result export
