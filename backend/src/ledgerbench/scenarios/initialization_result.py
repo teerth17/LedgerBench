@@ -3,6 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import date
+from types import MappingProxyType
 from typing import Literal
 from uuid import UUID
 
@@ -26,6 +27,9 @@ class ScenarioReferences:
     payments: Mapping[str, UUID]
     refunds: Mapping[str, UUID]
     communications: Mapping[str, UUID]
+    invoice_historical_prices: Mapping[str, int] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
 
 
 @dataclass(frozen=True, slots=True)

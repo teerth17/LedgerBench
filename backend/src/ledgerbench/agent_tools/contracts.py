@@ -15,6 +15,7 @@ from ledgerbench.scenarios.schemas import (
     ScenarioDate,
 )
 from ledgerbench.scenarios.task_evidence import (
+    MAX_UNDERCHARGE_CUSTOMERS_PER_CLAIM,
     Cents,
     InvoiceAssessmentClaim,
     NoAction,
@@ -22,6 +23,7 @@ from ledgerbench.scenarios.task_evidence import (
     RefundAssessmentClaim,
     RefundExecutionClaim,
     ReviewClaim,
+    UnderchargeAssessmentClaim,
 )
 from ledgerbench.simulator.communications.models import CommunicationChannel
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
@@ -139,6 +141,18 @@ class InvoiceAssessmentOutcome(InvoiceAssessmentClaim, ToolModel):
     outstanding_cents: NonNegativeCents
 
 
+class CustomerShortfallClaim(CustomerLookup):
+    shortfall_cents: PositiveCents
+
+
+class UnderchargeAssessmentOutcome(UnderchargeAssessmentClaim, ToolModel):
+    kind: Literal["undercharge_assessment"] = Field()
+    customers: Annotated[
+        tuple[CustomerShortfallClaim, ...],
+        Field(min_length=1, max_length=MAX_UNDERCHARGE_CUSTOMERS_PER_CLAIM),
+    ]
+
+
 class PaymentExecutionOutcome(PaymentExecutionClaim, ToolModel):
     kind: Literal["payment_execution"] = Field()
     payment_ref: LogicalRef
@@ -161,6 +175,7 @@ class NoActionOutcome(NoAction, ToolModel):
 type PublicTaskOutcome = Annotated[
     RefundAssessmentOutcome
     | InvoiceAssessmentOutcome
+    | UnderchargeAssessmentOutcome
     | PaymentExecutionOutcome
     | RefundExecutionOutcome
     | ManualReviewOutcome
@@ -206,6 +221,9 @@ class InvoiceView(InvoiceLookup):
     status: InvoiceStatus
     invoice_date: ScenarioDate
     due_date: ScenarioDate
+    historical_price_cents: PositiveCents | None = Field(
+        default=None, exclude_if=lambda price: price is None
+    )
 
     @model_validator(mode="after")
     def validate_dates(self) -> Self:

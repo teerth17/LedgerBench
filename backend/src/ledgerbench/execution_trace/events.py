@@ -181,6 +181,7 @@ class TaskSubmitted(_Payload):
             "payment_execution",
             "refund_execution",
             "invoice_assessment",
+            "undercharge_assessment",
             "manual_review",
             "no_action",
         ],

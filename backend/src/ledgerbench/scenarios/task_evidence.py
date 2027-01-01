@@ -6,6 +6,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field
 
 from ledgerbench.runs.schemas import ScenarioDigest
+from ledgerbench.scenarios.schemas import NonNegativeCents, PositiveCents
 from ledgerbench.simulator.invoices.models import InvoiceStatus
 
 Cents = Annotated[int, Field(strict=True, ge=0)]
@@ -50,6 +51,26 @@ class InvoiceAssessment(InvoiceAssessmentClaim):
     invoice_id: UUID
 
 
+MAX_UNDERCHARGE_CUSTOMERS_PER_CLAIM = 20
+
+
+class UnderchargeAssessmentClaim(EvidenceModel):
+    kind: Literal["undercharge_assessment"] = "undercharge_assessment"
+    total_shortfall_cents: NonNegativeCents | None = None
+
+
+class CustomerShortfall(EvidenceModel):
+    customer_id: UUID
+    shortfall_cents: PositiveCents
+
+
+class UnderchargeAssessment(UnderchargeAssessmentClaim):
+    customers: Annotated[
+        tuple[CustomerShortfall, ...],
+        Field(min_length=1, max_length=MAX_UNDERCHARGE_CUSTOMERS_PER_CLAIM),
+    ]
+
+
 class ReviewClaim(EvidenceModel):
     kind: Literal["manual_review"] = "manual_review"
 
@@ -67,6 +88,7 @@ type TaskOutcome = Annotated[
     | RefundExecution
     | PaymentExecution
     | InvoiceAssessment
+    | UnderchargeAssessment
     | ReviewEvidence
     | NoAction,
     Field(discriminator="kind"),

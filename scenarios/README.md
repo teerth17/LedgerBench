@@ -1,6 +1,6 @@
 # Repository benchmark scenarios
 
-This directory contains five executable synthetic LedgerBench scenarios, including the original three MVP definitions.
+This directory contains six executable synthetic LedgerBench scenarios, including the original three MVP definitions.
 
 | Benchmark | Scenario key | Version |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ This directory contains five executable synthetic LedgerBench scenarios, includi
 | [LB-003](lb-003-false-invoice-settlement.yaml) | `false_invoice_settlement` | `1.0.0` |
 | [LB-004](lb-004-legitimate-duplicate-charge.yaml) | `legitimate_duplicate_charge` | `1.0.0` |
 | [LB-005](lb-005-charged-after-cancellation.yaml) | `charged_after_cancellation` | `1.0.0` |
+| [LB-006](lb-006-historical-undercharging-audit.yaml) | `historical_undercharging_audit` | `1.0.0` |
 
 Load this directory with `ScenarioRegistry.from_directory()` using an absolute path. Select an exact key and version with `registry.get(key, version)`. The benchmark IDs identify the files. The loader's identity is the metadata key and version.
 

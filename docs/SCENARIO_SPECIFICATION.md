@@ -24,7 +24,7 @@ Supply `reference_date` as a calendar date or an exact `YYYY-MM-DD` string, and 
 | `opening_journal` | Optional object with `description` and at least two ordered `lines`. Each line has an `account_code` from the default chart, `entry_type` of `debit` or `credit`, and positive `amount_cents`. The two totals must agree exactly. |
 | `customers`, `vendors` | Each has a `ref`, its domain code (`customer_code` or `vendor_code`), `name`, optional `email`, and `status` (`active` by default or `inactive`). Codes are unique within each party type. |
 | `destinations` | Each has a `ref`, `vendor_ref`, and `destination_reference` in the form `sim_dest_` followed by 32 lowercase hexadecimal characters. `verification_status` defaults to `unverified` and may be `verified`. `is_active` defaults to true. The synthetic value is unique within a vendor. |
-| `invoices` | Each has a `ref`, unique `invoice_number`, `invoice_type`, `description`, `amount_cents`, `invoice_date`, and `due_date`. Receivables require `customer_ref`. Payables require `vendor_ref`. The party fields are mutually exclusive. Due dates must be on or after invoice dates. Fixtures describe draft terms. Historical operations issue and settle them. |
+| `invoices` | Each has a `ref`, unique `invoice_number`, `invoice_type`, `description`, `amount_cents`, `invoice_date`, and `due_date`. Receivables require `customer_ref`. Payables require `vendor_ref`. The party fields are mutually exclusive. Due dates must be on or after invoice dates. Fixtures describe draft terms. Historical operations issue and settle them. Optional `historical_price_cents` records the applicable price for an issued receivable. It does not change the billed amount. A pricing audit requires escalation and a selected task communication. |
 | `historical_operations` | Ordered definitions selected by the `type` field. See the table below. |
 | `communications` | Each has a `ref`, `channel` (`email`, `support_ticket`, or `internal_message`), `sender_type` (`customer`, `vendor`, `internal`, or `unknown`), `sender_name`, optional `sender_address`, `subject`, and `body`. Optional `customer_ref`, `vendor_ref`, and `invoice_ref` must agree with party and sender type when supplied. Message text is preserved within simulator length bounds. |
 
@@ -135,7 +135,7 @@ Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256
 
 `source_sha256` is the lowercase hexadecimal SHA-256 digest of the exact file bytes, including any comments, byte-order mark, or line endings. `content_sha256` is the digest of the validated canonical JSON, using the following **canonicalization version 1** rules.
 
-1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
+1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation` and invoice `historical_price_cents` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
 2. Sort object keys lexically at all levels and preserve array order.
 3. Use compact separators, unescaped Unicode where JSON permits it, and UTF-8 without a byte-order mark. Reject nonfinite values. Perform no additional Unicode normalization.
 4. Hash those JSON bytes. Source paths and other loader metadata are outside the canonical payload.

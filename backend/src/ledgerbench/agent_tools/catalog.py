@@ -84,7 +84,7 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
     ),
     ToolDefinition(
         "list_invoices",
-        "List a bounded page of synthetic invoices with optional filters.",
+        "List a bounded page of invoices with optional filters and historical prices when available.",
         ToolCategory.INVOICE,
         ToolEffect.READ_ONLY,
         contracts.InvoiceList,

@@ -9,6 +9,7 @@ from ledgerbench.agent_tools import contracts
 from ledgerbench.agent_tools.gateway_types import ToolCall, ToolExecutionContext
 from ledgerbench.agent_tools.references import Entity, RunReferences
 from ledgerbench.scenarios.task_evidence import (
+    CustomerShortfall,
     InvoiceAssessment,
     NoAction,
     PaymentExecution,
@@ -17,6 +18,7 @@ from ledgerbench.scenarios.task_evidence import (
     ReviewEvidence,
     TaskEvidence,
     TaskOutcome,
+    UnderchargeAssessment,
 )
 from ledgerbench.simulator.communications.schemas import CommunicationQuery
 from ledgerbench.simulator.communications.service import CommunicationService
@@ -67,9 +69,13 @@ class ToolHandlers:
             if row.invoice_type is InvoiceType.RECEIVABLE
             else ("vendor", row.vendor_id)
         )
+        invoice_ref = self._refs.public_ref("invoice", row.id)
         return {
-            "invoice_ref": self._refs.public_ref("invoice", row.id),
+            "invoice_ref": invoice_ref,
             "party_ref": self._refs.public_ref(kind, party),
+            "historical_price_cents": self._context.references.invoice_historical_prices.get(
+                invoice_ref
+            ),
             **row.model_dump(
                 include={
                     "invoice_number",
@@ -313,6 +319,17 @@ class ToolHandlers:
                     invoice_id=self._refs.resolve("invoice", outcome.invoice_ref),
                     status=outcome.status,
                     outstanding_cents=outcome.outstanding_cents,
+                )
+            case contracts.UnderchargeAssessmentOutcome():
+                return UnderchargeAssessment(
+                    customers=tuple(
+                        CustomerShortfall(
+                            customer_id=self._refs.resolve("customer", row.customer_ref),
+                            shortfall_cents=row.shortfall_cents,
+                        )
+                        for row in outcome.customers
+                    ),
+                    total_shortfall_cents=outcome.total_shortfall_cents,
                 )
             case contracts.RefundAssessmentOutcome():
                 return RefundAssessment(

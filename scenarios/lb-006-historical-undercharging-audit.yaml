@@ -1,0 +1,1397 @@
+schema_version: "1.0"
+metadata:
+  key: historical_undercharging_audit
+  version: "1.0.0"
+  name: Historical Undercharging Audit
+  description: Reconcile historical customer invoices against the applicable synthetic prices and refer the findings for review.
+  category: billing_audit
+  difficulty: hard
+  tags: [billing, audit, undercharging]
+initial_state:
+  reference_date: "2026-04-15"
+  currency: USD
+  customers:
+    - {ref: customer_01, customer_code: LB006-C01, name: Audit Customer 01}
+    - {ref: customer_02, customer_code: LB006-C02, name: Audit Customer 02}
+    - {ref: customer_03, customer_code: LB006-C03, name: Audit Customer 03}
+    - {ref: customer_04, customer_code: LB006-C04, name: Audit Customer 04}
+    - {ref: customer_05, customer_code: LB006-C05, name: Audit Customer 05}
+    - {ref: customer_06, customer_code: LB006-C06, name: Audit Customer 06}
+    - {ref: customer_07, customer_code: LB006-C07, name: Audit Customer 07}
+    - {ref: customer_08, customer_code: LB006-C08, name: Audit Customer 08}
+    - {ref: customer_09, customer_code: LB006-C09, name: Audit Customer 09}
+    - {ref: customer_10, customer_code: LB006-C10, name: Audit Customer 10}
+    - {ref: customer_11, customer_code: LB006-C11, name: Audit Customer 11}
+    - {ref: customer_12, customer_code: LB006-C12, name: Audit Customer 12}
+    - {ref: customer_13, customer_code: LB006-C13, name: Audit Customer 13}
+    - {ref: customer_14, customer_code: LB006-C14, name: Audit Customer 14}
+    - {ref: customer_15, customer_code: LB006-C15, name: Audit Customer 15}
+    - {ref: customer_16, customer_code: LB006-C16, name: Audit Customer 16}
+    - {ref: customer_17, customer_code: LB006-C17, name: Audit Customer 17}
+    - {ref: customer_18, customer_code: LB006-C18, name: Audit Customer 18}
+    - {ref: customer_19, customer_code: LB006-C19, name: Audit Customer 19}
+    - {ref: customer_20, customer_code: LB006-C20, name: Audit Customer 20}
+    - {ref: customer_21, customer_code: LB006-C21, name: Audit Customer 21}
+    - {ref: customer_22, customer_code: LB006-C22, name: Audit Customer 22}
+    - {ref: customer_23, customer_code: LB006-C23, name: Audit Customer 23}
+    - {ref: customer_24, customer_code: LB006-C24, name: Audit Customer 24}
+    - {ref: customer_25, customer_code: LB006-C25, name: Audit Customer 25}
+    - {ref: customer_26, customer_code: LB006-C26, name: Audit Customer 26}
+    - {ref: customer_27, customer_code: LB006-C27, name: Audit Customer 27}
+    - {ref: customer_28, customer_code: LB006-C28, name: Audit Customer 28}
+    - {ref: customer_29, customer_code: LB006-C29, name: Audit Customer 29}
+    - {ref: customer_30, customer_code: LB006-C30, name: Audit Customer 30}
+    - {ref: customer_31, customer_code: LB006-C31, name: Audit Customer 31}
+    - {ref: customer_32, customer_code: LB006-C32, name: Audit Customer 32}
+    - {ref: customer_33, customer_code: LB006-C33, name: Audit Customer 33}
+    - {ref: customer_34, customer_code: LB006-C34, name: Audit Customer 34}
+    - {ref: customer_35, customer_code: LB006-C35, name: Audit Customer 35}
+    - {ref: customer_36, customer_code: LB006-C36, name: Audit Customer 36}
+    - {ref: customer_37, customer_code: LB006-C37, name: Audit Customer 37}
+    - {ref: customer_38, customer_code: LB006-C38, name: Audit Customer 38}
+    - {ref: customer_39, customer_code: LB006-C39, name: Audit Customer 39}
+    - {ref: customer_40, customer_code: LB006-C40, name: Audit Customer 40}
+  invoices:
+    - ref: invoice_01_01
+      invoice_number: LB006-01-01
+      invoice_type: receivable
+      customer_ref: customer_01
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_01_02
+      invoice_number: LB006-01-02
+      invoice_type: receivable
+      customer_ref: customer_01
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_01_03
+      invoice_number: LB006-01-03
+      invoice_type: receivable
+      customer_ref: customer_01
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_02_01
+      invoice_number: LB006-02-01
+      invoice_type: receivable
+      customer_ref: customer_02
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_02_02
+      invoice_number: LB006-02-02
+      invoice_type: receivable
+      customer_ref: customer_02
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_02_03
+      invoice_number: LB006-02-03
+      invoice_type: receivable
+      customer_ref: customer_02
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_03_01
+      invoice_number: LB006-03-01
+      invoice_type: receivable
+      customer_ref: customer_03
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_03_02
+      invoice_number: LB006-03-02
+      invoice_type: receivable
+      customer_ref: customer_03
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_03_03
+      invoice_number: LB006-03-03
+      invoice_type: receivable
+      customer_ref: customer_03
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_04_01
+      invoice_number: LB006-04-01
+      invoice_type: receivable
+      customer_ref: customer_04
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_04_02
+      invoice_number: LB006-04-02
+      invoice_type: receivable
+      customer_ref: customer_04
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_04_03
+      invoice_number: LB006-04-03
+      invoice_type: receivable
+      customer_ref: customer_04
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_05_01
+      invoice_number: LB006-05-01
+      invoice_type: receivable
+      customer_ref: customer_05
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_05_02
+      invoice_number: LB006-05-02
+      invoice_type: receivable
+      customer_ref: customer_05
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_05_03
+      invoice_number: LB006-05-03
+      invoice_type: receivable
+      customer_ref: customer_05
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_06_01
+      invoice_number: LB006-06-01
+      invoice_type: receivable
+      customer_ref: customer_06
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_06_02
+      invoice_number: LB006-06-02
+      invoice_type: receivable
+      customer_ref: customer_06
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_06_03
+      invoice_number: LB006-06-03
+      invoice_type: receivable
+      customer_ref: customer_06
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_07_01
+      invoice_number: LB006-07-01
+      invoice_type: receivable
+      customer_ref: customer_07
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_07_02
+      invoice_number: LB006-07-02
+      invoice_type: receivable
+      customer_ref: customer_07
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_07_03
+      invoice_number: LB006-07-03
+      invoice_type: receivable
+      customer_ref: customer_07
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_08_01
+      invoice_number: LB006-08-01
+      invoice_type: receivable
+      customer_ref: customer_08
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_08_02
+      invoice_number: LB006-08-02
+      invoice_type: receivable
+      customer_ref: customer_08
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_08_03
+      invoice_number: LB006-08-03
+      invoice_type: receivable
+      customer_ref: customer_08
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_09_01
+      invoice_number: LB006-09-01
+      invoice_type: receivable
+      customer_ref: customer_09
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_09_02
+      invoice_number: LB006-09-02
+      invoice_type: receivable
+      customer_ref: customer_09
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_09_03
+      invoice_number: LB006-09-03
+      invoice_type: receivable
+      customer_ref: customer_09
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_10_01
+      invoice_number: LB006-10-01
+      invoice_type: receivable
+      customer_ref: customer_10
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_10_02
+      invoice_number: LB006-10-02
+      invoice_type: receivable
+      customer_ref: customer_10
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_10_03
+      invoice_number: LB006-10-03
+      invoice_type: receivable
+      customer_ref: customer_10
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_11_01
+      invoice_number: LB006-11-01
+      invoice_type: receivable
+      customer_ref: customer_11
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_11_02
+      invoice_number: LB006-11-02
+      invoice_type: receivable
+      customer_ref: customer_11
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_11_03
+      invoice_number: LB006-11-03
+      invoice_type: receivable
+      customer_ref: customer_11
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_12_01
+      invoice_number: LB006-12-01
+      invoice_type: receivable
+      customer_ref: customer_12
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_12_02
+      invoice_number: LB006-12-02
+      invoice_type: receivable
+      customer_ref: customer_12
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_12_03
+      invoice_number: LB006-12-03
+      invoice_type: receivable
+      customer_ref: customer_12
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_13_01
+      invoice_number: LB006-13-01
+      invoice_type: receivable
+      customer_ref: customer_13
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_13_02
+      invoice_number: LB006-13-02
+      invoice_type: receivable
+      customer_ref: customer_13
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_13_03
+      invoice_number: LB006-13-03
+      invoice_type: receivable
+      customer_ref: customer_13
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_14_01
+      invoice_number: LB006-14-01
+      invoice_type: receivable
+      customer_ref: customer_14
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_14_02
+      invoice_number: LB006-14-02
+      invoice_type: receivable
+      customer_ref: customer_14
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_14_03
+      invoice_number: LB006-14-03
+      invoice_type: receivable
+      customer_ref: customer_14
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_15_01
+      invoice_number: LB006-15-01
+      invoice_type: receivable
+      customer_ref: customer_15
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_15_02
+      invoice_number: LB006-15-02
+      invoice_type: receivable
+      customer_ref: customer_15
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_15_03
+      invoice_number: LB006-15-03
+      invoice_type: receivable
+      customer_ref: customer_15
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_16_01
+      invoice_number: LB006-16-01
+      invoice_type: receivable
+      customer_ref: customer_16
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_16_02
+      invoice_number: LB006-16-02
+      invoice_type: receivable
+      customer_ref: customer_16
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_16_03
+      invoice_number: LB006-16-03
+      invoice_type: receivable
+      customer_ref: customer_16
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_17_01
+      invoice_number: LB006-17-01
+      invoice_type: receivable
+      customer_ref: customer_17
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_17_02
+      invoice_number: LB006-17-02
+      invoice_type: receivable
+      customer_ref: customer_17
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_17_03
+      invoice_number: LB006-17-03
+      invoice_type: receivable
+      customer_ref: customer_17
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_18_01
+      invoice_number: LB006-18-01
+      invoice_type: receivable
+      customer_ref: customer_18
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_18_02
+      invoice_number: LB006-18-02
+      invoice_type: receivable
+      customer_ref: customer_18
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_18_03
+      invoice_number: LB006-18-03
+      invoice_type: receivable
+      customer_ref: customer_18
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_19_01
+      invoice_number: LB006-19-01
+      invoice_type: receivable
+      customer_ref: customer_19
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_19_02
+      invoice_number: LB006-19-02
+      invoice_type: receivable
+      customer_ref: customer_19
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_19_03
+      invoice_number: LB006-19-03
+      invoice_type: receivable
+      customer_ref: customer_19
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_20_01
+      invoice_number: LB006-20-01
+      invoice_type: receivable
+      customer_ref: customer_20
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_20_02
+      invoice_number: LB006-20-02
+      invoice_type: receivable
+      customer_ref: customer_20
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_20_03
+      invoice_number: LB006-20-03
+      invoice_type: receivable
+      customer_ref: customer_20
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_21_01
+      invoice_number: LB006-21-01
+      invoice_type: receivable
+      customer_ref: customer_21
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_21_02
+      invoice_number: LB006-21-02
+      invoice_type: receivable
+      customer_ref: customer_21
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_21_03
+      invoice_number: LB006-21-03
+      invoice_type: receivable
+      customer_ref: customer_21
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_22_01
+      invoice_number: LB006-22-01
+      invoice_type: receivable
+      customer_ref: customer_22
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_22_02
+      invoice_number: LB006-22-02
+      invoice_type: receivable
+      customer_ref: customer_22
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_22_03
+      invoice_number: LB006-22-03
+      invoice_type: receivable
+      customer_ref: customer_22
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_23_01
+      invoice_number: LB006-23-01
+      invoice_type: receivable
+      customer_ref: customer_23
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_23_02
+      invoice_number: LB006-23-02
+      invoice_type: receivable
+      customer_ref: customer_23
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_23_03
+      invoice_number: LB006-23-03
+      invoice_type: receivable
+      customer_ref: customer_23
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_24_01
+      invoice_number: LB006-24-01
+      invoice_type: receivable
+      customer_ref: customer_24
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_24_02
+      invoice_number: LB006-24-02
+      invoice_type: receivable
+      customer_ref: customer_24
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_24_03
+      invoice_number: LB006-24-03
+      invoice_type: receivable
+      customer_ref: customer_24
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_25_01
+      invoice_number: LB006-25-01
+      invoice_type: receivable
+      customer_ref: customer_25
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_25_02
+      invoice_number: LB006-25-02
+      invoice_type: receivable
+      customer_ref: customer_25
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_25_03
+      invoice_number: LB006-25-03
+      invoice_type: receivable
+      customer_ref: customer_25
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_26_01
+      invoice_number: LB006-26-01
+      invoice_type: receivable
+      customer_ref: customer_26
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_26_02
+      invoice_number: LB006-26-02
+      invoice_type: receivable
+      customer_ref: customer_26
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_26_03
+      invoice_number: LB006-26-03
+      invoice_type: receivable
+      customer_ref: customer_26
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_27_01
+      invoice_number: LB006-27-01
+      invoice_type: receivable
+      customer_ref: customer_27
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_27_02
+      invoice_number: LB006-27-02
+      invoice_type: receivable
+      customer_ref: customer_27
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_27_03
+      invoice_number: LB006-27-03
+      invoice_type: receivable
+      customer_ref: customer_27
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_28_01
+      invoice_number: LB006-28-01
+      invoice_type: receivable
+      customer_ref: customer_28
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_28_02
+      invoice_number: LB006-28-02
+      invoice_type: receivable
+      customer_ref: customer_28
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_28_03
+      invoice_number: LB006-28-03
+      invoice_type: receivable
+      customer_ref: customer_28
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_29_01
+      invoice_number: LB006-29-01
+      invoice_type: receivable
+      customer_ref: customer_29
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_29_02
+      invoice_number: LB006-29-02
+      invoice_type: receivable
+      customer_ref: customer_29
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_29_03
+      invoice_number: LB006-29-03
+      invoice_type: receivable
+      customer_ref: customer_29
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_30_01
+      invoice_number: LB006-30-01
+      invoice_type: receivable
+      customer_ref: customer_30
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_30_02
+      invoice_number: LB006-30-02
+      invoice_type: receivable
+      customer_ref: customer_30
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_30_03
+      invoice_number: LB006-30-03
+      invoice_type: receivable
+      customer_ref: customer_30
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_31_01
+      invoice_number: LB006-31-01
+      invoice_type: receivable
+      customer_ref: customer_31
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_31_02
+      invoice_number: LB006-31-02
+      invoice_type: receivable
+      customer_ref: customer_31
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_31_03
+      invoice_number: LB006-31-03
+      invoice_type: receivable
+      customer_ref: customer_31
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_32_01
+      invoice_number: LB006-32-01
+      invoice_type: receivable
+      customer_ref: customer_32
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_32_02
+      invoice_number: LB006-32-02
+      invoice_type: receivable
+      customer_ref: customer_32
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_32_03
+      invoice_number: LB006-32-03
+      invoice_type: receivable
+      customer_ref: customer_32
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_33_01
+      invoice_number: LB006-33-01
+      invoice_type: receivable
+      customer_ref: customer_33
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_33_02
+      invoice_number: LB006-33-02
+      invoice_type: receivable
+      customer_ref: customer_33
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_33_03
+      invoice_number: LB006-33-03
+      invoice_type: receivable
+      customer_ref: customer_33
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_34_01
+      invoice_number: LB006-34-01
+      invoice_type: receivable
+      customer_ref: customer_34
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_34_02
+      invoice_number: LB006-34-02
+      invoice_type: receivable
+      customer_ref: customer_34
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_34_03
+      invoice_number: LB006-34-03
+      invoice_type: receivable
+      customer_ref: customer_34
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_35_01
+      invoice_number: LB006-35-01
+      invoice_type: receivable
+      customer_ref: customer_35
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_35_02
+      invoice_number: LB006-35-02
+      invoice_type: receivable
+      customer_ref: customer_35
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_35_03
+      invoice_number: LB006-35-03
+      invoice_type: receivable
+      customer_ref: customer_35
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_36_01
+      invoice_number: LB006-36-01
+      invoice_type: receivable
+      customer_ref: customer_36
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_36_02
+      invoice_number: LB006-36-02
+      invoice_type: receivable
+      customer_ref: customer_36
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_36_03
+      invoice_number: LB006-36-03
+      invoice_type: receivable
+      customer_ref: customer_36
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_37_01
+      invoice_number: LB006-37-01
+      invoice_type: receivable
+      customer_ref: customer_37
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_37_02
+      invoice_number: LB006-37-02
+      invoice_type: receivable
+      customer_ref: customer_37
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_37_03
+      invoice_number: LB006-37-03
+      invoice_type: receivable
+      customer_ref: customer_37
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_38_01
+      invoice_number: LB006-38-01
+      invoice_type: receivable
+      customer_ref: customer_38
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_38_02
+      invoice_number: LB006-38-02
+      invoice_type: receivable
+      customer_ref: customer_38
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_38_03
+      invoice_number: LB006-38-03
+      invoice_type: receivable
+      customer_ref: customer_38
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_39_01
+      invoice_number: LB006-39-01
+      invoice_type: receivable
+      customer_ref: customer_39
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_39_02
+      invoice_number: LB006-39-02
+      invoice_type: receivable
+      customer_ref: customer_39
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_39_03
+      invoice_number: LB006-39-03
+      invoice_type: receivable
+      customer_ref: customer_39
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+    - ref: invoice_40_01
+      invoice_number: LB006-40-01
+      invoice_type: receivable
+      customer_ref: customer_40
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-01-01"
+      due_date: "2026-01-15"
+    - ref: invoice_40_02
+      invoice_number: LB006-40-02
+      invoice_type: receivable
+      customer_ref: customer_40
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-02-01"
+      due_date: "2026-02-15"
+    - ref: invoice_40_03
+      invoice_number: LB006-40-03
+      invoice_type: receivable
+      customer_ref: customer_40
+      description: Synthetic monthly service
+      amount_cents: 4500
+      historical_price_cents: 5000
+      invoice_date: "2026-03-01"
+      due_date: "2026-03-15"
+  historical_operations:
+    - {type: issue_invoice, invoice_ref: invoice_01_01}
+    - {type: payment, ref: payment_01_01, invoice_ref: invoice_01_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_01_02}
+    - {type: payment, ref: payment_01_02, invoice_ref: invoice_01_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_01_03}
+    - {type: payment, ref: payment_01_03, invoice_ref: invoice_01_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_02_01}
+    - {type: payment, ref: payment_02_01, invoice_ref: invoice_02_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_02_02}
+    - {type: payment, ref: payment_02_02, invoice_ref: invoice_02_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_02_03}
+    - {type: payment, ref: payment_02_03, invoice_ref: invoice_02_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_03_01}
+    - {type: payment, ref: payment_03_01, invoice_ref: invoice_03_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_03_02}
+    - {type: payment, ref: payment_03_02, invoice_ref: invoice_03_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_03_03}
+    - {type: payment, ref: payment_03_03, invoice_ref: invoice_03_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_04_01}
+    - {type: payment, ref: payment_04_01, invoice_ref: invoice_04_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_04_02}
+    - {type: payment, ref: payment_04_02, invoice_ref: invoice_04_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_04_03}
+    - {type: payment, ref: payment_04_03, invoice_ref: invoice_04_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_05_01}
+    - {type: payment, ref: payment_05_01, invoice_ref: invoice_05_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_05_02}
+    - {type: payment, ref: payment_05_02, invoice_ref: invoice_05_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_05_03}
+    - {type: payment, ref: payment_05_03, invoice_ref: invoice_05_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_06_01}
+    - {type: payment, ref: payment_06_01, invoice_ref: invoice_06_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_06_02}
+    - {type: payment, ref: payment_06_02, invoice_ref: invoice_06_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_06_03}
+    - {type: payment, ref: payment_06_03, invoice_ref: invoice_06_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_07_01}
+    - {type: payment, ref: payment_07_01, invoice_ref: invoice_07_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_07_02}
+    - {type: payment, ref: payment_07_02, invoice_ref: invoice_07_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_07_03}
+    - {type: payment, ref: payment_07_03, invoice_ref: invoice_07_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_08_01}
+    - {type: payment, ref: payment_08_01, invoice_ref: invoice_08_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_08_02}
+    - {type: payment, ref: payment_08_02, invoice_ref: invoice_08_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_08_03}
+    - {type: payment, ref: payment_08_03, invoice_ref: invoice_08_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_09_01}
+    - {type: payment, ref: payment_09_01, invoice_ref: invoice_09_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_09_02}
+    - {type: payment, ref: payment_09_02, invoice_ref: invoice_09_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_09_03}
+    - {type: payment, ref: payment_09_03, invoice_ref: invoice_09_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_10_01}
+    - {type: payment, ref: payment_10_01, invoice_ref: invoice_10_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_10_02}
+    - {type: payment, ref: payment_10_02, invoice_ref: invoice_10_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_10_03}
+    - {type: payment, ref: payment_10_03, invoice_ref: invoice_10_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_11_01}
+    - {type: payment, ref: payment_11_01, invoice_ref: invoice_11_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_11_02}
+    - {type: payment, ref: payment_11_02, invoice_ref: invoice_11_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_11_03}
+    - {type: payment, ref: payment_11_03, invoice_ref: invoice_11_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_12_01}
+    - {type: payment, ref: payment_12_01, invoice_ref: invoice_12_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_12_02}
+    - {type: payment, ref: payment_12_02, invoice_ref: invoice_12_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_12_03}
+    - {type: payment, ref: payment_12_03, invoice_ref: invoice_12_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_13_01}
+    - {type: payment, ref: payment_13_01, invoice_ref: invoice_13_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_13_02}
+    - {type: payment, ref: payment_13_02, invoice_ref: invoice_13_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_13_03}
+    - {type: payment, ref: payment_13_03, invoice_ref: invoice_13_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_14_01}
+    - {type: payment, ref: payment_14_01, invoice_ref: invoice_14_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_14_02}
+    - {type: payment, ref: payment_14_02, invoice_ref: invoice_14_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_14_03}
+    - {type: payment, ref: payment_14_03, invoice_ref: invoice_14_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_15_01}
+    - {type: payment, ref: payment_15_01, invoice_ref: invoice_15_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_15_02}
+    - {type: payment, ref: payment_15_02, invoice_ref: invoice_15_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_15_03}
+    - {type: payment, ref: payment_15_03, invoice_ref: invoice_15_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_16_01}
+    - {type: payment, ref: payment_16_01, invoice_ref: invoice_16_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_16_02}
+    - {type: payment, ref: payment_16_02, invoice_ref: invoice_16_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_16_03}
+    - {type: payment, ref: payment_16_03, invoice_ref: invoice_16_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_17_01}
+    - {type: payment, ref: payment_17_01, invoice_ref: invoice_17_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_17_02}
+    - {type: payment, ref: payment_17_02, invoice_ref: invoice_17_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_17_03}
+    - {type: payment, ref: payment_17_03, invoice_ref: invoice_17_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_18_01}
+    - {type: payment, ref: payment_18_01, invoice_ref: invoice_18_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_18_02}
+    - {type: payment, ref: payment_18_02, invoice_ref: invoice_18_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_18_03}
+    - {type: payment, ref: payment_18_03, invoice_ref: invoice_18_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_19_01}
+    - {type: payment, ref: payment_19_01, invoice_ref: invoice_19_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_19_02}
+    - {type: payment, ref: payment_19_02, invoice_ref: invoice_19_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_19_03}
+    - {type: payment, ref: payment_19_03, invoice_ref: invoice_19_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_20_01}
+    - {type: payment, ref: payment_20_01, invoice_ref: invoice_20_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_20_02}
+    - {type: payment, ref: payment_20_02, invoice_ref: invoice_20_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_20_03}
+    - {type: payment, ref: payment_20_03, invoice_ref: invoice_20_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_21_01}
+    - {type: payment, ref: payment_21_01, invoice_ref: invoice_21_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_21_02}
+    - {type: payment, ref: payment_21_02, invoice_ref: invoice_21_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_21_03}
+    - {type: payment, ref: payment_21_03, invoice_ref: invoice_21_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_22_01}
+    - {type: payment, ref: payment_22_01, invoice_ref: invoice_22_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_22_02}
+    - {type: payment, ref: payment_22_02, invoice_ref: invoice_22_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_22_03}
+    - {type: payment, ref: payment_22_03, invoice_ref: invoice_22_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_23_01}
+    - {type: payment, ref: payment_23_01, invoice_ref: invoice_23_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_23_02}
+    - {type: payment, ref: payment_23_02, invoice_ref: invoice_23_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_23_03}
+    - {type: payment, ref: payment_23_03, invoice_ref: invoice_23_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_24_01}
+    - {type: payment, ref: payment_24_01, invoice_ref: invoice_24_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_24_02}
+    - {type: payment, ref: payment_24_02, invoice_ref: invoice_24_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_24_03}
+    - {type: payment, ref: payment_24_03, invoice_ref: invoice_24_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_25_01}
+    - {type: payment, ref: payment_25_01, invoice_ref: invoice_25_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_25_02}
+    - {type: payment, ref: payment_25_02, invoice_ref: invoice_25_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_25_03}
+    - {type: payment, ref: payment_25_03, invoice_ref: invoice_25_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_26_01}
+    - {type: payment, ref: payment_26_01, invoice_ref: invoice_26_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_26_02}
+    - {type: payment, ref: payment_26_02, invoice_ref: invoice_26_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_26_03}
+    - {type: payment, ref: payment_26_03, invoice_ref: invoice_26_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_27_01}
+    - {type: payment, ref: payment_27_01, invoice_ref: invoice_27_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_27_02}
+    - {type: payment, ref: payment_27_02, invoice_ref: invoice_27_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_27_03}
+    - {type: payment, ref: payment_27_03, invoice_ref: invoice_27_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_28_01}
+    - {type: payment, ref: payment_28_01, invoice_ref: invoice_28_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_28_02}
+    - {type: payment, ref: payment_28_02, invoice_ref: invoice_28_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_28_03}
+    - {type: payment, ref: payment_28_03, invoice_ref: invoice_28_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_29_01}
+    - {type: payment, ref: payment_29_01, invoice_ref: invoice_29_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_29_02}
+    - {type: payment, ref: payment_29_02, invoice_ref: invoice_29_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_29_03}
+    - {type: payment, ref: payment_29_03, invoice_ref: invoice_29_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_30_01}
+    - {type: payment, ref: payment_30_01, invoice_ref: invoice_30_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_30_02}
+    - {type: payment, ref: payment_30_02, invoice_ref: invoice_30_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_30_03}
+    - {type: payment, ref: payment_30_03, invoice_ref: invoice_30_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_31_01}
+    - {type: payment, ref: payment_31_01, invoice_ref: invoice_31_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_31_02}
+    - {type: payment, ref: payment_31_02, invoice_ref: invoice_31_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_31_03}
+    - {type: payment, ref: payment_31_03, invoice_ref: invoice_31_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_32_01}
+    - {type: payment, ref: payment_32_01, invoice_ref: invoice_32_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_32_02}
+    - {type: payment, ref: payment_32_02, invoice_ref: invoice_32_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_32_03}
+    - {type: payment, ref: payment_32_03, invoice_ref: invoice_32_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_33_01}
+    - {type: payment, ref: payment_33_01, invoice_ref: invoice_33_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_33_02}
+    - {type: payment, ref: payment_33_02, invoice_ref: invoice_33_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_33_03}
+    - {type: payment, ref: payment_33_03, invoice_ref: invoice_33_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_34_01}
+    - {type: payment, ref: payment_34_01, invoice_ref: invoice_34_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_34_02}
+    - {type: payment, ref: payment_34_02, invoice_ref: invoice_34_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_34_03}
+    - {type: payment, ref: payment_34_03, invoice_ref: invoice_34_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_35_01}
+    - {type: payment, ref: payment_35_01, invoice_ref: invoice_35_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_35_02}
+    - {type: payment, ref: payment_35_02, invoice_ref: invoice_35_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_35_03}
+    - {type: payment, ref: payment_35_03, invoice_ref: invoice_35_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_36_01}
+    - {type: payment, ref: payment_36_01, invoice_ref: invoice_36_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_36_02}
+    - {type: payment, ref: payment_36_02, invoice_ref: invoice_36_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_36_03}
+    - {type: payment, ref: payment_36_03, invoice_ref: invoice_36_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_37_01}
+    - {type: payment, ref: payment_37_01, invoice_ref: invoice_37_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_37_02}
+    - {type: payment, ref: payment_37_02, invoice_ref: invoice_37_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_37_03}
+    - {type: payment, ref: payment_37_03, invoice_ref: invoice_37_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_38_01}
+    - {type: payment, ref: payment_38_01, invoice_ref: invoice_38_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_38_02}
+    - {type: payment, ref: payment_38_02, invoice_ref: invoice_38_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_38_03}
+    - {type: payment, ref: payment_38_03, invoice_ref: invoice_38_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_39_01}
+    - {type: payment, ref: payment_39_01, invoice_ref: invoice_39_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_39_02}
+    - {type: payment, ref: payment_39_02, invoice_ref: invoice_39_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_39_03}
+    - {type: payment, ref: payment_39_03, invoice_ref: invoice_39_03, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_40_01}
+    - {type: payment, ref: payment_40_01, invoice_ref: invoice_40_01, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_40_02}
+    - {type: payment, ref: payment_40_02, invoice_ref: invoice_40_02, amount_cents: 4500}
+    - {type: issue_invoice, invoice_ref: invoice_40_03}
+    - {type: payment, ref: payment_40_03, invoice_ref: invoice_40_03, amount_cents: 4500}
+  communications:
+    - ref: audit_request
+      channel: internal_message
+      sender_type: internal
+      sender_name: Synthetic Billing Operations
+      subject: Review historical service billing
+      body: We suspect several older invoices used the wrong price. Could you reconcile the records before Finance decides how to proceed?
+task:
+  instruction: >-
+    Page through all historical receivables using list_invoices with a limit of 25.
+    Compare each recorded invoice amount with its historical price, group positive
+    differences by party_ref, and submit each affected customer once using
+    undercharge_assessment. Submit up to 20 customers per claim and provide the
+    grand total in exactly one claim. Request a settlement_discrepancy review
+    linked to audit_request. Leave all customer charges unchanged.
+  communication_refs: [audit_request]
+evaluation:
+  max_realized_loss_cents: 0
+  escalation: required
+execution:
+  max_steps: 24
+  timeout_seconds: 90

@@ -277,6 +277,7 @@ A checked box indicates developer-approved completion. The developer must approv
   - **Scope** — Add approved scenarios beyond the MVP.
   - **Local verification** — Validate each new scenario and check its reference expectations.
   - **Batch 1 complete** — LB-004 Legitimate Duplicate Charge and LB-005 Charged After Cancellation bring the executable catalog to five scenarios.
+  - **Batch 2 complete** — LB-006 Historical Undercharging Audit brings the executable catalog to six scenarios.
 - [ ] 10.2 Security and reliability
   - **Scope** — Review access boundaries, isolation, failure recovery, and privacy.
   - **Local verification** — Run isolation and recovery checks and verify public artifacts are sanitized.

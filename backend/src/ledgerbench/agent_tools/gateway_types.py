@@ -60,6 +60,7 @@ class ToolExecutionContext:
             "payments",
             "refunds",
             "communications",
+            "invoice_historical_prices",
         )
         object.__setattr__(
             self,

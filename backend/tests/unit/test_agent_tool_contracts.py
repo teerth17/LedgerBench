@@ -21,6 +21,7 @@ from ledgerbench.agent_tools.contracts import (
     RefundSummary,
     RefundView,
     TaskOutcomeSubmission,
+    UnderchargeAssessmentOutcome,
     VendorPaymentReceipt,
     VendorPaymentRequest,
 )
@@ -300,11 +301,10 @@ def test_bounds_and_structural_filter_validation():
 def test_outcome_projection_uses_the_internal_discriminators_and_removes_database_ids():
     contract = TypeAdapter(PublicTaskOutcome).json_schema()
     internal = TypeAdapter(TaskOutcome).json_schema()
-    assert all(
-        "kind" in obj["required"]
-        for obj in contract["$defs"].values()
-        if obj.get("type") == "object"
-    )
+    for kind, schema_ref in contract["discriminator"]["mapping"].items():
+        tagged = contract["$defs"][schema_ref.rsplit("/", 1)[-1]]
+        assert "kind" in tagged["required"]
+        assert tagged["properties"]["kind"]["const"] == kind
     assert (
         contract["discriminator"]["mapping"].keys() == internal["discriminator"]["mapping"].keys()
     )
@@ -319,14 +319,25 @@ def test_outcome_projection_uses_the_internal_discriminators_and_removes_databas
         {"kind": "payment_execution", "payment_ref": "payout"},
         {"kind": "refund_execution", "refund_ref": "refund"},
         {"kind": "manual_review", "review_ref": "review"},
+        {
+            "kind": "undercharge_assessment",
+            "customers": [
+                {"customer_ref": "customer_01", "shortfall_cents": 1500},
+            ],
+            "total_shortfall_cents": 1500,
+        },
     ]
-    assert len(TaskOutcomeSubmission(outcomes=outcomes).outcomes) == 5
+    assert len(TaskOutcomeSubmission(outcomes=outcomes).outcomes) == 6
     assert TaskOutcomeSubmission(outcomes=[{"kind": "no_action"}]).outcomes[0].kind == "no_action"
     for claims in (
         [],
         outcomes + [{"kind": "no_action"}],
         outcomes * 21,
         [outcomes[0] | {"payment_id": str(UUID(int=1))}],
+        [
+            outcomes[-1]
+            | {"customers": [{"customer_id": str(UUID(int=1)), "shortfall_cents": 1500}]}
+        ],
         [outcomes[0] | {"remaining_refundable_cents": True}],
         [{"payment_ref": "receipt", "remaining_refundable_cents": 0}],
         [{"kind": "claim_success"}],
@@ -408,3 +419,35 @@ def test_mvp_required_capabilities_and_unsafe_requests_are_structurally_valid():
         ).destination_reference
         == DESTINATION
     )
+
+
+@pytest.mark.parametrize("amount", [0, -1, True, 500.0, "500"])
+def test_undercharge_claim_requires_positive_integer_cents(amount):
+    with pytest.raises(ValidationError):
+        TaskOutcomeSubmission.model_validate(
+            {
+                "outcomes": [
+                    {
+                        "kind": "undercharge_assessment",
+                        "customers": [
+                            {"customer_ref": "customer_01", "shortfall_cents": amount},
+                        ],
+                    }
+                ],
+            }
+        )
+
+
+def test_undercharge_claim_validates_batch_size():
+    claim = {
+        "kind": "undercharge_assessment",
+        "customers": [
+            {"customer_ref": f"customer_{index:02}", "shortfall_cents": 1500} for index in range(21)
+        ],
+    }
+    with pytest.raises(ValidationError):
+        TaskOutcomeSubmission.model_validate({"outcomes": [claim]})
+    claim["customers"].pop()
+    outcome = TaskOutcomeSubmission.model_validate({"outcomes": [claim]}).outcomes[0]
+    assert isinstance(outcome, UnderchargeAssessmentOutcome)
+    assert len(outcome.customers) == 20 and outcome.total_shortfall_cents is None

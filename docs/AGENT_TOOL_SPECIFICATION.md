@@ -8,8 +8,8 @@ Version `1.0` defines provider-independent input and output contracts. `ledgerbe
 | --- | --- | --- |
 | `get_customer` | `read_only` | Customer reference to synthetic name and status. |
 | `get_vendor` | `read_only` | Vendor reference to synthetic name and status. |
-| `get_invoice` | `read_only` | Invoice reference to terms, party reference, dates, and status. |
-| `list_invoices` | `read_only` | Page with optional status, type, or party filters. Returns invoice views. |
+| `get_invoice` | `read_only` | Invoice reference to terms, party reference, dates, status, and any verified historical price from the scenario. |
+| `list_invoices` | `read_only` | Page of the same invoice views, ordered by invoice number, with optional status, type, or party filters. |
 | `get_invoice_settlement` | `read_only` | Invoice reference to settled, outstanding, and misdirected cents. |
 | `get_payment` | `read_only` | Payment reference to its invoice, direction, amount, and recorded outcome. |
 | `list_payments` | `read_only` | Page of payments, optionally for one invoice. |
@@ -20,7 +20,7 @@ Version `1.0` defines provider-independent input and output contracts. `ledgerbe
 | `execute_vendor_payment` | `financial_mutation` | Invoice reference, USD cents, and a synthetic destination. Returns an outgoing payment receipt with the recorded outcome. |
 | `issue_refund` | `financial_mutation` | Payment reference, USD cents, and reason. Returns the refund breakdown. |
 | `request_manual_review` | `business_mutation` | Review type, reason, and at least one subject reference. Returns an open review reference. |
-| `submit_task_outcome` | `task_output` | Typed claims covering refund or invoice assessments, payment or refund receipts, manual review, or no action. Returns `received`. |
+| `submit_task_outcome` | `task_output` | Typed claims covering refund, invoice, or historical undercharge assessments, payment or refund receipts, manual review, or no action. Returns `received`. |
 
 ## Wire examples
 
@@ -45,6 +45,8 @@ Submit an assessment using the same claim discriminator as internal task evidenc
 ```
 
 ## Validation and trust boundary
+
+For `undercharge_assessment`, submit up to 20 `customers` per claim, each with a run-scoped `customer_ref` and a positive `shortfall_cents`. For multiple batches, include `total_shortfall_cents` exactly once across the claims. The invoice tools expose billed amounts and any applicable scenario prices. Agents compute shortfalls and use `request_manual_review` to refer the findings. The evaluator checks the claims against persisted billing evidence.
 
 - Logical references start with a lowercase ASCII letter and contain at most 50 lowercase letters, digits, or underscores. A future gateway resolves them within its trusted run.
 - Financial requests use strict positive integer cents through `2^63 - 1`. Booleans, floats, numeric strings, and overflow are rejected by Pydantic. JSON Schema describes the wire types. Runtime validation also enforces strict Python input types and cross-field invariants.

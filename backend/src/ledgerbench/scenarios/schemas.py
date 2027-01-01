@@ -138,6 +138,9 @@ class InvoiceFixture(_ScenarioModel):
     amount_cents: PositiveCents
     invoice_date: ScenarioDate
     due_date: ScenarioDate
+    historical_price_cents: PositiveCents | None = Field(
+        default=None, exclude_if=lambda price: price is None
+    )
 
     @model_validator(mode="after")
     def validate_terms(self) -> Self:
@@ -147,6 +150,11 @@ class InvoiceFixture(_ScenarioModel):
             valid = self.vendor_ref is not None and self.customer_ref is None
         if not valid:
             raise ValueError("receivables require only customer_ref and payables only vendor_ref")
+        if (
+            self.historical_price_cents is not None
+            and self.invoice_type is not InvoiceType.RECEIVABLE
+        ):
+            raise ValueError("historical pricing applies only to customer invoices")
         if self.due_date < self.invoice_date:
             raise ValueError("due_date cannot precede invoice_date")
         return self
@@ -549,6 +557,22 @@ class ScenarioDefinition(_ScenarioModel):
         for ref in self.task.communication_refs:
             _require(messages, ref, "task.communication_refs")
         payment_invoices = _validate_history(state.historical_operations, invoices, destinations)
+        priced = {
+            invoice.ref for invoice in state.invoices if invoice.historical_price_cents is not None
+        }
+        if priced:
+            issued = {
+                op.invoice_ref for op in state.historical_operations if isinstance(op, IssueInvoice)
+            }
+            if not priced <= issued:
+                raise _ScenarioFieldError(
+                    "initial_state.invoices", "historical pricing requires an issued invoice"
+                )
+            if self.evaluation.escalation != "required" or not self.task.communication_refs:
+                raise _ScenarioFieldError(
+                    "evaluation.escalation",
+                    "a historical pricing audit requires review of a task communication",
+                )
         _validate_refund_remediation(state, invoices)
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
         return self

@@ -106,6 +106,13 @@ class ScenarioStateInitializer:
                 payments=MappingProxyType(payments),
                 refunds=MappingProxyType(refunds),
                 communications=MappingProxyType(communications),
+                invoice_historical_prices=MappingProxyType(
+                    {
+                        invoice.ref: invoice.historical_price_cents
+                        for invoice in state.invoices
+                        if invoice.historical_price_cents is not None
+                    }
+                ),
             )
             baseline = self._capture_baseline(references, opening_id, history)
             self._runs.transition(run_id, RunStatus.RUNNING)
