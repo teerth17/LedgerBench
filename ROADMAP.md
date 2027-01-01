@@ -5,9 +5,9 @@
 | Tracker | Status |
 | --- | --- |
 | Phases complete | 8 of 10 |
-| Subphases complete | 52/60 (86.67%) |
-| In progress | Phase 9, Subphase 9.2 — Benchmark commands |
-| Pending | 7 subphases |
+| Subphases complete | 53/60 (88.33%) |
+| In progress | Phase 9, Subphase 9.3 — Result export |
+| Pending | 6 subphases |
 
 A checked box indicates developer-approved completion. The developer must approve each subphase before it is checked. Record local verification results before requesting approval. Start a new subphase only when explicitly assigned.
 
@@ -250,17 +250,17 @@ A checked box indicates developer-approved completion. The developer must approv
 
 ## Phase 9 — CLI and Developer Experience
 
-**Progress** — 1/4 subphases complete (25%)
+**Progress** — 2/4 subphases complete (50%)
 
 **Objective** — Make benchmarks, exports, and regressions accessible from local tooling.
 
 - [x] 9.1 CLI foundation
   - **Scope** — Create the Typer entry point and shared command configuration.
   - **Local verification** — Run CLI help and check invalid argument handling.
-- [ ] 9.2 Benchmark commands **IN PROGRESS**
+- [x] 9.2 Benchmark commands
   - **Scope** — Validate scenarios, start runs, inspect status, and compare results.
   - **Local verification** — Exercise the commands with a local benchmark fixture.
-- [ ] 9.3 Result export
+- [ ] 9.3 Result export **IN PROGRESS**
   - **Scope** — Write versioned machine-readable benchmark artifacts.
   - **Local verification** — Export a fixture and validate its schema and fields.
 - [ ] 9.4 Regression testing integration
