@@ -6,6 +6,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.168.1",
+    "httpx>=0.29.0",
     "openai>=2.54.0,<3",
     "psycopg[binary]>=3,<4",
     "pydantic>=2.14.4",
@@ -28,7 +29,6 @@ packages = ["src/ledgerbench"]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "hypothesis>=6.177.1",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
