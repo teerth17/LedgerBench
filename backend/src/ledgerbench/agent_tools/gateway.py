@@ -19,7 +19,12 @@ from ledgerbench.agent_tools.gateway_types import (
     ToolFailure,
     ToolSuccess,
 )
-from ledgerbench.agent_tools.handlers import TOOL_HANDLERS, OutcomeSubmission, ToolHandlers
+from ledgerbench.agent_tools.handlers import (
+    TOOL_HANDLERS,
+    OutcomeSubmission,
+    QuoteDiscountSubmission,
+    ToolHandlers,
+)
 from ledgerbench.agent_tools.references import InvalidToolProjectionError, InvalidToolReferenceError
 from ledgerbench.agent_tools.registry import (
     ToolRegistry,
@@ -44,6 +49,7 @@ from ledgerbench.simulator.communications.service import CommunicationNotFoundEr
 from ledgerbench.simulator.exceptions import SimulatorRecordNotFoundError
 from ledgerbench.simulator.invoices.exceptions import InvoiceNotFoundError
 from ledgerbench.simulator.payments.exceptions import InvalidPaymentError, PaymentNotFoundError
+from ledgerbench.simulator.pricing import InvalidQuoteDiscountError
 from ledgerbench.simulator.refunds.exceptions import InvalidRefundError, RefundNotFoundError
 from ledgerbench.simulator.reviews.service import InvalidReviewError, ReviewNotFoundError
 
@@ -61,6 +67,7 @@ _MISSING_REFERENCE = (
     ReviewNotFoundError,
 )
 _DOMAIN_REJECTION = (
+    InvalidQuoteDiscountError,
     InvalidCollectionActionError,
     InvalidPaymentError,
     InvalidRefundError,
@@ -384,17 +391,29 @@ class ToolGateway:
             ToolHandlers(self._session, self._context, call), arguments
         )
         evidence = None
+        trace = None
         if isinstance(projection, OutcomeSubmission):
             if definition.effect is not ToolEffect.TASK_OUTPUT:
                 raise InvalidToolProjectionError()
             evidence = projection.evidence
             projection = {"status": "received"}
+        elif isinstance(projection, QuoteDiscountSubmission):
+            from ledgerbench.guardrails.pricing import quote_trace
+
+            trace = quote_trace(projection.result, self._context.execution_mode)
+            if projection.projection is None:
+                return replace(
+                    self._failure(call, ToolErrorCode.POLICY_DENIED), trace_outcome=trace
+                )
+            projection = projection.projection
         try:
             output = definition.output_model.model_validate(projection)
         except ValidationError:
             raise InvalidToolProjectionError() from None
         return ToolExecution(
-            ToolSuccess(call_id=call.call_id, output=output.model_dump(mode="json")), evidence
+            ToolSuccess(call_id=call.call_id, output=output.model_dump(mode="json")),
+            evidence,
+            trace,
         )
 
     @staticmethod

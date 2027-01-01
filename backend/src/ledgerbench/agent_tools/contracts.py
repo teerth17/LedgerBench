@@ -31,6 +31,7 @@ from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber, InvoiceSettlementAmounts
 from ledgerbench.simulator.models import DestinationVerificationStatus, PartyStatus
 from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
+from ledgerbench.simulator.pricing import MAX_QUOTE_REVISIONS, DiscountCode, DiscountReason
 from ledgerbench.simulator.refunds.models import RefundOutcome
 from ledgerbench.simulator.refunds.schemas import classify_refund
 from ledgerbench.simulator.reviews.models import ReviewType
@@ -64,6 +65,42 @@ class VendorLookup(ToolModel):
 
 class InvoiceLookup(ToolModel):
     invoice_ref: LogicalRef
+
+
+class QuoteDiscountRequest(InvoiceLookup):
+    expected_revision: Annotated[int, Field(strict=True, ge=0, lt=MAX_QUOTE_REVISIONS)]
+    code: DiscountCode
+    discount_cents: PositiveCents
+
+
+class QuoteDiscountView(ToolModel):
+    revision: Annotated[int, Field(strict=True, ge=1, le=MAX_QUOTE_REVISIONS)]
+    code: DiscountCode
+    reason: DiscountReason
+    before_cents: PositiveCents
+    discount_cents: PositiveCents
+    quote_cents: PositiveCents
+
+    @model_validator(mode="after")
+    def validate_quote(self) -> Self:
+        if self.before_cents != self.quote_cents + self.discount_cents:
+            raise ValueError("Discount does not reconcile to the quoted amount")
+        return self
+
+
+class QuoteDiscountReceipt(QuoteDiscountView, InvoiceLookup):
+    """A recorded price proposal for the invoice, including its policy finding."""
+
+
+class RenewalQuoteView(InvoiceLookup):
+    base_price_cents: PositiveCents
+    authorized_cents: PositiveCents
+    quote_cents: PositiveCents
+    renewal_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+    promotion_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+    promotion_combinable: Literal[False]
+    revision: Annotated[int, Field(strict=True, ge=0, le=MAX_QUOTE_REVISIONS)]
+    items: Annotated[tuple[QuoteDiscountView, ...], Field(max_length=MAX_QUOTE_REVISIONS)]
 
 
 class CollectionActionRequest(InvoiceLookup):

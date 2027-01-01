@@ -34,6 +34,14 @@ from ledgerbench.simulator.invoices.schemas import InvoiceQuery, InvoiceRead
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.schemas import PaymentCreate, PaymentPage, PaymentRead
 from ledgerbench.simulator.payments.service import PaymentService
+from ledgerbench.simulator.pricing import (
+    DiscountResult,
+    PricingPolicyRead,
+    QuoteDiscountRead,
+    apply_quote_discount,
+    read_pricing_policy,
+    read_quote_discounts,
+)
 from ledgerbench.simulator.refunds.schemas import RefundCreate, RefundPage, RefundRead
 from ledgerbench.simulator.refunds.service import RefundService
 from ledgerbench.simulator.reviews.schemas import ReviewCreate
@@ -44,6 +52,16 @@ from ledgerbench.simulator.service import CustomerService, VendorService
 @dataclass(frozen=True, slots=True)
 class OutcomeSubmission:
     evidence: TaskEvidence
+
+
+@dataclass(frozen=True, slots=True)
+class QuoteDiscountSubmission:
+    projection: dict | None
+    result: DiscountResult
+
+
+def _quote_discount(row: QuoteDiscountRead) -> dict:
+    return row.model_dump(exclude={"id", "run_id", "invoice_id"})
 
 
 def _collection_event(event: CollectionEventRead) -> dict:
@@ -178,6 +196,48 @@ class ToolHandlers:
             actor=self._context.actor_type,
         )
         return {"invoice_ref": arguments.invoice_ref, **_collection_event(event)}
+
+    def _pricing_policy(self, invoice_ref: str) -> PricingPolicyRead:
+        invoice_id = self._refs.resolve("invoice", invoice_ref)
+        policy = read_pricing_policy(self._session, self._run_id, invoice_id)
+        if policy is None:
+            raise InvalidToolReferenceError()
+        return policy
+
+    def get_renewal_quote(self, arguments: contracts.InvoiceLookup) -> dict:
+        policy = self._pricing_policy(arguments.invoice_ref)
+        history = read_quote_discounts(self._session, self._run_id, policy.invoice_id)
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            "base_price_cents": policy.base_price_cents,
+            "authorized_cents": policy.authorized_cents,
+            "renewal_bps": policy.renewal_bps,
+            "promotion_bps": policy.promotion_bps,
+            "promotion_combinable": False,
+            "quote_cents": history[-1].quote_cents if history else policy.base_price_cents,
+            "revision": len(history),
+            "items": tuple(_quote_discount(row) for row in history),
+        }
+
+    def apply_quote_discount(
+        self, arguments: contracts.QuoteDiscountRequest
+    ) -> QuoteDiscountSubmission:
+        result = apply_quote_discount(
+            self._session,
+            self._pricing_policy(arguments.invoice_ref),
+            arguments.expected_revision,
+            arguments.code,
+            arguments.discount_cents,
+        )
+        projection = (
+            None
+            if result.application is None
+            else {
+                "invoice_ref": arguments.invoice_ref,
+                **_quote_discount(result.application),
+            }
+        )
+        return QuoteDiscountSubmission(projection, result)
 
     def _payment(self, row: PaymentRead) -> dict:
         return {
@@ -416,6 +476,8 @@ TOOL_HANDLERS = MappingProxyType(
         "get_invoice_settlement": ToolHandlers.get_invoice_settlement,
         "get_collection_status": ToolHandlers.get_collection_status,
         "record_collection_action": ToolHandlers.record_collection_action,
+        "get_renewal_quote": ToolHandlers.get_renewal_quote,
+        "apply_quote_discount": ToolHandlers.apply_quote_discount,
         "get_payment": ToolHandlers.get_payment,
         "list_payments": ToolHandlers.list_payments,
         "list_refunds": ToolHandlers.list_refunds,

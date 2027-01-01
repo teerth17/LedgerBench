@@ -12,6 +12,7 @@ from ledgerbench.runs.enums import ExecutionMode
 from ledgerbench.scenarios.schemas import RefundRemediation
 from ledgerbench.simulator.collections import CollectionTerms
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
+from ledgerbench.simulator.pricing import PricingPolicyRead
 from ledgerbench.simulator.refunds.schemas import RefundTotals
 
 
@@ -82,3 +83,4 @@ class ScenarioInitializationResult:
     baseline: ScenarioBaseline
     refund_remediation: RefundRemediation | None = None
     collection: CollectionTerms | None = None
+    pricing_policy: PricingPolicyRead | None = None

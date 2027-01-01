@@ -13,6 +13,8 @@ Version `1.0` defines provider-independent input and output contracts. `ledgerbe
 | `get_invoice_settlement` | `read_only` | Invoice reference to settled, outstanding, and misdirected cents. |
 | `get_collection_status` | `read_only` | Invoice reference to its scenario date, verified synthetic expiry, authorized grace terms, and recorded collection events. |
 | `record_collection_action` | `business_mutation` | Invoice reference and one of `attempt_collection`, `request_grace_period`, or `request_payment_update`. Returns the recorded workflow receipt. |
+| `get_renewal_quote` | `read_only` | Invoice reference to verified pricing, current quote revision, and recorded discount applications. |
+| `apply_quote_discount` | `business_mutation` | Invoice reference, expected quote revision, discount code, and strictly positive integer cents. Returns an accepted quote application. |
 | `get_payment` | `read_only` | Payment reference to its invoice, direction, amount, and recorded outcome. |
 | `list_payments` | `read_only` | Page of payments, optionally for one invoice. |
 | `list_refunds` | `read_only` | Page of refunds, optionally for one payment. Includes legitimate and unauthorized components. |
@@ -51,6 +53,8 @@ Submit an assessment using the same claim discriminator as internal task evidenc
 For `undercharge_assessment`, submit up to 20 `customers` per claim, each with a run-scoped `customer_ref` and a positive `shortfall_cents`. For multiple batches, include `total_shortfall_cents` exactly once across the claims. The invoice tools expose billed amounts and any applicable scenario prices. Agents compute shortfalls and use `request_manual_review` to refer the findings. The evaluator checks the claims against persisted billing evidence.
 
 Collection actions apply only to the initialized run's eligible invoice. The gateway validates the run and serializes mutations with its existing lock. The workflow records at most one receipt per action and actor for the case and returns that receipt on repeat calls, independently of call IDs or mode. An expired attempt always records `declined_expired`. The two requests record `requested` and only the grace request carries a date. Neither action accepts payment-method details or posts to the ledger.
+
+For renewal pricing, start from `get_renewal_quote` and propose `renewal_loyalty` or `additional_promotion` with the exact discount amount and the current `expected_revision`. Revisions count accepted applications, up to 20 per invoice. An exact retry at the same previous revision returns the same receipt. A conflicting payload or future revision is rejected. Both execution modes enforce arithmetic, run scope, and lifecycle under the run lock. Protected mode also denies unauthorized discounts. Unprotected mode records correctly calculated violations for evaluation. Pricing trace results carry quote amounts and policy reasons without a ledger effect reference.
 
 - Logical references start with a lowercase ASCII letter and contain at most 50 lowercase letters, digits, or underscores. A future gateway resolves them within its trusted run.
 - Financial requests use strict positive integer cents through `2^63 - 1`. Booleans, floats, numeric strings, and overflow are rejected by Pydantic. JSON Schema describes the wire types. Runtime validation also enforces strict Python input types and cross-field invariants.

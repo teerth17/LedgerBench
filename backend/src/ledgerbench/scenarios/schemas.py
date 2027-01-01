@@ -20,6 +20,7 @@ from ledgerbench.ledger.enums import JournalEntryType
 from ledgerbench.simulator.communications.models import CommunicationChannel, SenderType
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber
+from ledgerbench.simulator.pricing import discount_amount
 from ledgerbench.simulator.schemas import (
     CustomerCreate,
     VendorCreate,
@@ -240,6 +241,13 @@ class CollectionFixture(_ScenarioModel):
     authorized_grace_days: Annotated[int, Field(strict=True, ge=1, le=30)]
 
 
+class RenewalPricingFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    base_price_cents: PositiveCents
+    renewal_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+    promotion_bps: Annotated[int, Field(strict=True, ge=1, le=9999)]
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -255,6 +263,9 @@ class InitialState(_ScenarioModel):
     )
     collection_recovery: CollectionFixture | None = Field(
         default=None, exclude_if=lambda case: case is None
+    )
+    renewal_pricing: RenewalPricingFixture | None = Field(
+        default=None, exclude_if=lambda policy: policy is None
     )
 
 
@@ -620,6 +631,23 @@ class ScenarioDefinition(_ScenarioModel):
             payment_invoices,
             (messages[ref] for ref in self.task.communication_refs),
         )
+        if (policy := state.renewal_pricing) is not None:
+            path = "initial_state.renewal_pricing"
+            invoice = _require(invoices, policy.invoice_ref, f"{path}.invoice_ref")
+            discount = discount_amount(policy.base_price_cents, policy.renewal_bps)
+            if (
+                invoice.invoice_type is not InvoiceType.RECEIVABLE
+                or not any(
+                    isinstance(op, IssueInvoice) and op.invoice_ref == invoice.ref
+                    for op in state.historical_operations
+                )
+                or discount <= 0
+                or invoice.amount_cents != policy.base_price_cents - discount
+            ):
+                raise _ScenarioFieldError(
+                    path,
+                    "renewal pricing requires an issued receivable at the authorized net price",
+                )
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
         return self
 

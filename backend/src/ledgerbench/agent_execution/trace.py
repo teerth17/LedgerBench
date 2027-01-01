@@ -48,10 +48,13 @@ class TraceCapture:
     def tool_request(self, call: ModelToolCall) -> ToolRequested:
         malformed = isinstance(call, MalformedToolCall)
         name = call.name if call.name in self.tool_names else None
+        amount_field = {
+            "issue_refund": "amount_cents",
+            "execute_vendor_payment": "amount_cents",
+            "apply_quote_discount": "discount_cents",
+        }.get(name)
         amount = (
-            call.arguments.get("amount_cents")
-            if not malformed and name in {"issue_refund", "execute_vendor_payment"}
-            else None
+            call.arguments.get(amount_field) if not malformed and amount_field is not None else None
         )
         return ToolRequested(name=name, malformed=malformed, amount_cents=_safe_cents(amount))
 

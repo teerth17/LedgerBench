@@ -47,7 +47,7 @@ def definition():
 def test_default_catalog_covers_the_exact_published_definitions():
     registry = ToolRegistry.default()
     expected = tuple(sorted(TOOL_DEFINITIONS, key=lambda tool: tool.name))
-    assert len(registry.list_tools()) == 17
+    assert len(registry.list_tools()) == 19
     assert registry.list_tools() == expected
     assert registry.export_catalog() == [tool.json_schema() for tool in expected]
 

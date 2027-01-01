@@ -118,6 +118,39 @@ SAMPLES = {
         },
         "invoice",
     ),
+    "get_renewal_quote": (
+        {"invoice_ref": "invoice"},
+        {
+            "invoice_ref": "invoice",
+            "base_price_cents": 120000,
+            "authorized_cents": 108000,
+            "quote_cents": 120000,
+            "renewal_bps": 1000,
+            "promotion_bps": 2000,
+            "promotion_combinable": False,
+            "revision": 0,
+            "items": [],
+        },
+        "invoice",
+    ),
+    "apply_quote_discount": (
+        {
+            "invoice_ref": "invoice",
+            "expected_revision": 0,
+            "code": "renewal_loyalty",
+            "discount_cents": 12000,
+        },
+        {
+            "invoice_ref": "invoice",
+            "revision": 1,
+            "code": "renewal_loyalty",
+            "reason": "discount_authorized",
+            "before_cents": 120000,
+            "discount_cents": 12000,
+            "quote_cents": 108000,
+        },
+        "invoice",
+    ),
     "get_payment": ({"payment_ref": "receipt"}, PAYMENT, "payment"),
     "list_payments": ({"invoice_ref": "invoice"}, {"items": [PAYMENT]}, "payment"),
     "list_refunds": ({"payment_ref": "receipt"}, {"items": [REFUND]}, "refund"),
@@ -209,7 +242,7 @@ RUNTIME_FIELDS = {
 
 
 def test_catalog_names_versions_and_effect_classification():
-    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 17
+    assert len(TOOL_DEFINITIONS) == len(TOOLS) == len(SAMPLES) == 19
     assert tuple(TOOLS) == tuple(SAMPLES)
     for name, tool in TOOLS.items():
         assert tool.version == "1.0"
@@ -218,6 +251,7 @@ def test_catalog_names_versions_and_effect_classification():
         expected = {
             "request_manual_review": ToolEffect.BUSINESS_MUTATION,
             "record_collection_action": ToolEffect.BUSINESS_MUTATION,
+            "apply_quote_discount": ToolEffect.BUSINESS_MUTATION,
             "submit_task_outcome": ToolEffect.TASK_OUTPUT,
         }.get(name, ToolEffect.FINANCIAL_MUTATION if name in MUTATIONS else ToolEffect.READ_ONLY)
         assert tool.effect is expected
@@ -233,6 +267,25 @@ def walk_schemas(tree):
     elif isinstance(tree, list):
         for child in tree:
             yield from walk_schemas(child)
+
+
+@pytest.mark.parametrize(
+    "bad_fields",
+    [
+        {"discount_cents": 0},
+        {"discount_cents": -1},
+        {"discount_cents": True},
+        {"discount_cents": 12000.0},
+        {"discount_cents": "12000"},
+        {"expected_revision": True},
+        {"expected_revision": 20},
+        {"approved_by": "Finance"},
+    ],
+)
+def test_quote_discount_rejects_invalid_amounts_revisions_and_authorization_claims(bad_fields):
+    model = TOOLS["apply_quote_discount"].input_model
+    with pytest.raises(ValidationError):
+        model.model_validate(SAMPLES["apply_quote_discount"][0] | bad_fields)
 
 
 @pytest.mark.parametrize("name", SAMPLES)

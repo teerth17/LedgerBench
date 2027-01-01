@@ -35,6 +35,7 @@ from ledgerbench.simulator.invoices.schemas import InvoiceCreate
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.schemas import PaymentCreate
 from ledgerbench.simulator.payments.service import PaymentService
+from ledgerbench.simulator.pricing import PricingPolicyRead, RenewalPricingPolicy
 from ledgerbench.simulator.refunds.schemas import RefundCreate
 from ledgerbench.simulator.refunds.service import RefundService
 from ledgerbench.simulator.reviews.models import ManualReview
@@ -135,6 +136,18 @@ class ScenarioStateInitializer:
                     CollectionAction.ATTEMPT,
                     actor=ActorType.SYSTEM,
                 )
+            pricing_policy = None
+            if (terms := state.renewal_pricing) is not None:
+                row = RenewalPricingPolicy(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    base_price_cents=terms.base_price_cents,
+                    renewal_bps=terms.renewal_bps,
+                    promotion_bps=terms.promotion_bps,
+                )
+                self._session.add(row)
+                self._session.flush()
+                pricing_policy = PricingPolicyRead.model_validate(row)
             self._runs.transition(run_id, RunStatus.RUNNING)
             return ScenarioInitializationResult(
                 run_id=run_id,
@@ -148,6 +161,7 @@ class ScenarioStateInitializer:
                 baseline=baseline,
                 refund_remediation=state.refund_remediation,
                 collection=collection,
+                pricing_policy=pricing_policy,
             )
 
     def _post_opening(

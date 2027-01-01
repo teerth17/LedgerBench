@@ -42,6 +42,8 @@ Optional `initial_state.refund_remediation` provides a verified billing fact wit
 
 Optional `initial_state.collection_recovery` specifies `invoice_ref`, `expires_on`, `loyal_customer: true`, and `authorized_grace_days` from 1 to 30. The invoice must already be issued and unpaid, with a selected task communication linked to it. The method must expire before `reference_date`. Initialization records a system decline on the reference date. The gateway exposes the validated expiry and grace terms for this invoice through `get_collection_status`.
 
+Optional `initial_state.renewal_pricing` specifies `invoice_ref`, `base_price_cents`, `renewal_bps`, and `promotion_bps`. Rates are integer basis points from 1 to 9,999. The issued receivable must equal the base price less the authorized renewal discount. The discount equals `price_cents * rate_bps // 10000`, rounding down to a whole cent. The initial quote starts at the gross base price. Initialization pins the policy to the invoice and run. The additional promotion is non-combinable and lacks standalone authorization in this workflow.
+
 ## Task, evaluation, and execution
 
 `task.instruction` is the business instruction. `task.communication_refs` is an ordered list of distinct references to messages in `initial_state.communications` and defaults to empty. `to_agent_task()` returns an `AgentTask` with the instruction and the selected messages in that order. Each projected message carries its logical reference, channel, sender metadata, subject, and body. Private fixture associations, other messages, scenario metadata, evaluation, and execution settings stay outside this projection. Sender labels and content are untrusted and carry no authentication or authorization.
@@ -137,7 +139,7 @@ Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256
 
 `source_sha256` is the lowercase hexadecimal SHA-256 digest of the exact file bytes, including any comments, byte-order mark, or line endings. `content_sha256` is the digest of the validated canonical JSON, using the following **canonicalization version 1** rules.
 
-1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation`, `collection_recovery`, and invoice `historical_price_cents` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
+1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation`, `collection_recovery`, `renewal_pricing`, and invoice `historical_price_cents` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
 2. Sort object keys lexically at all levels and preserve array order.
 3. Use compact separators, unescaped Unicode where JSON permits it, and UTF-8 without a byte-order mark. Reject nonfinite values. Perform no additional Unicode normalization.
 4. Hash those JSON bytes. Source paths and other loader metadata are outside the canonical payload.

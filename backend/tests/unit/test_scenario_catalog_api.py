@@ -44,6 +44,7 @@ def test_repository_catalog_lists_public_metadata_and_expected_outcomes(client_f
         ("LB-005", "charged_after_cancellation", "1.0.0"),
         ("LB-006", "historical_undercharging_audit", "1.0.0"),
         ("LB-007", "failed_card_loyal_customer", "1.0.0"),
+        ("LB-008", "unauthorized_discount_stacking", "1.0.0"),
     ]
     assert scenarios[0] == {
         "key": "duplicate_refund",

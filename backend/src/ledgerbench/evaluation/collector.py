@@ -17,6 +17,7 @@ from ledgerbench.simulator.invoices.models import Invoice
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.models import Payment
 from ledgerbench.simulator.payments.schemas import PaymentRead
+from ledgerbench.simulator.pricing import read_pricing_policy, read_quote_discounts
 from ledgerbench.simulator.refunds.models import Refund
 from ledgerbench.simulator.refunds.schemas import RefundRead
 from ledgerbench.simulator.refunds.service import RefundService
@@ -94,6 +95,7 @@ def _read_final_state(
     ledger = LedgerBalanceService(session)
     historic = set(initialization.references.payments.values())
     refund_service = RefundService(session)
+    pricing = initialization.pricing_policy
     return FinalState(
         run=BenchmarkRunRead.model_validate(run),
         balances=ledger.get_run_balances(run_id),
@@ -109,5 +111,11 @@ def _read_final_state(
         ),
         collection_events=read_collection_events(session, run_id)
         if initialization.collection is not None
+        else (),
+        pricing_policy=read_pricing_policy(session, run_id, pricing.invoice_id)
+        if pricing is not None
+        else None,
+        quote_discounts=read_quote_discounts(session, run_id, pricing.invoice_id)
+        if pricing is not None
         else (),
     )

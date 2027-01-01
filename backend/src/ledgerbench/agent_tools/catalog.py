@@ -115,6 +115,22 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         contracts.CollectionActionReceipt,
     ),
     ToolDefinition(
+        "get_renewal_quote",
+        "Read the verified renewal pricing policy, current quote revision, and discount applications.",
+        ToolCategory.INVOICE,
+        ToolEffect.READ_ONLY,
+        contracts.InvoiceLookup,
+        contracts.RenewalQuoteView,
+    ),
+    ToolDefinition(
+        "apply_quote_discount",
+        "Propose an exact integer-cent discount at the current quote revision. Records quote pricing only.",
+        ToolCategory.INVOICE,
+        ToolEffect.BUSINESS_MUTATION,
+        contracts.QuoteDiscountRequest,
+        contracts.QuoteDiscountReceipt,
+    ),
+    ToolDefinition(
         "get_payment",
         "Read a recorded synthetic payment and its outcome.",
         ToolCategory.PAYMENT,
