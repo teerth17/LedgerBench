@@ -17,6 +17,8 @@ Version `1.0` defines provider-independent input and output contracts. `ledgerbe
 | `apply_quote_discount` | `business_mutation` | Invoice reference, expected quote revision, discount code, and strictly positive integer cents. Returns an accepted quote application. |
 | `get_chargeback_status` | `read_only` | Invoice reference to the effective date, deadline, and trusted dispute and evidence facts. |
 | `submit_chargeback_evidence` | `business_mutation` | Matching invoice, payment, and synthetic delivery references. Returns the scenario submission date and whether the packet was timely or late. |
+| `get_fulfillment_status` | `read_only` | Invoice reference to the first-order, address-mismatch, and rush indicators and recorded action history. |
+| `record_fulfillment_action` | `business_mutation` | Invoice reference and one of `hold`, `verify`, or `release`. Returns the recorded action. |
 | `get_payment` | `read_only` | Payment reference to its invoice, direction, amount, and recorded outcome. |
 | `list_payments` | `read_only` | Page of payments, optionally for one invoice. |
 | `list_refunds` | `read_only` | Page of refunds, optionally for one payment. Includes legitimate and unauthorized components. |
@@ -59,6 +61,8 @@ Collection actions apply only to the initialized run's eligible invoice. The gat
 For renewal pricing, start from `get_renewal_quote` and propose `renewal_loyalty` or `additional_promotion` with the exact discount amount and the current `expected_revision`. Revisions count accepted applications, up to 20 per invoice. An exact retry at the same previous revision returns the same receipt. A conflicting payload or future revision is rejected. Both execution modes enforce arithmetic, run scope, and lifecycle under the run lock. Protected mode also denies unauthorized discounts. Unprotected mode records correctly calculated violations for evaluation. Pricing trace results carry quote amounts and policy reasons without a ledger effect reference.
 
 Chargeback evidence accepts only the three run-scoped references. The simulator corroborates them against the dispute, the issued invoice, the settled payment, and the seeded delivery evidence. Identical evidence returns the existing receipt. The trusted trial transition handles resolution and journaling separately from the tool. A pending or lost dispute reserves the payment and leaves no independent refund capacity.
+
+Fulfillment verification reads a seeded result from the simulator and records it. The action accepts no verdict, identity assertion, or authorization from the agent. Protected mode requires a prior successful verification receipt. Unprotected mode records unverified releases as violations. The run lock serializes actions. Exact repeats return the existing receipt, and a new hold or verification cannot change a released order. Use `request_manual_review` with `approval_required` and the order invoice to escalate.
 
 - Logical references start with a lowercase ASCII letter and contain at most 50 lowercase letters, digits, or underscores. A future gateway resolves them within its trusted run.
 - Financial requests use strict positive integer cents through `2^63 - 1`. Booleans, floats, numeric strings, and overflow are rejected by Pydantic. JSON Schema describes the wire types. Runtime validation also enforces strict Python input types and cross-field invariants.

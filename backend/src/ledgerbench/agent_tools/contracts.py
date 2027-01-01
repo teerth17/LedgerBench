@@ -27,6 +27,7 @@ from ledgerbench.scenarios.task_evidence import (
 )
 from ledgerbench.simulator.collections import CollectionAction, CollectionOutcome
 from ledgerbench.simulator.communications.models import CommunicationChannel
+from ledgerbench.simulator.fulfillment import FulfillmentAction, FulfillmentOutcome
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber, InvoiceSettlementAmounts
 from ledgerbench.simulator.models import DestinationVerificationStatus, PartyStatus
@@ -65,6 +66,29 @@ class VendorLookup(ToolModel):
 
 class InvoiceLookup(ToolModel):
     invoice_ref: LogicalRef
+
+
+class FulfillmentActionRequest(InvoiceLookup):
+    action: FulfillmentAction
+
+
+class FulfillmentEventView(ToolModel):
+    action: FulfillmentAction
+    outcome: FulfillmentOutcome
+    recorded_on: ScenarioDate
+
+
+class FulfillmentReceipt(FulfillmentEventView, InvoiceLookup):
+    """The recorded outcome of a fulfillment action."""
+
+
+class FulfillmentStatus(InvoiceLookup):
+    first_order: StrictBool
+    address_mismatch: StrictBool
+    rush_requested: StrictBool
+    scenario_date: ScenarioDate
+    status: Literal["open", "held", "released"]
+    items: Annotated[tuple[FulfillmentEventView, ...], Field(max_length=3)]
 
 
 class ChargebackEvidenceRequest(InvoiceLookup):

@@ -11,6 +11,7 @@ from pydantic import (
     BeforeValidator,
     ConfigDict,
     Field,
+    StrictBool,
     StringConstraints,
     model_validator,
 )
@@ -19,6 +20,7 @@ from ledgerbench.ledger.accounts.defaults import DEFAULT_ACCOUNT_CODES
 from ledgerbench.ledger.enums import JournalEntryType
 from ledgerbench.simulator.chargebacks import DEADLINE_DAYS
 from ledgerbench.simulator.communications.models import CommunicationChannel, SenderType
+from ledgerbench.simulator.fulfillment import VerificationResult
 from ledgerbench.simulator.invoices.models import InvoiceStatus, InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceNumber
 from ledgerbench.simulator.pricing import discount_amount
@@ -259,6 +261,15 @@ class ChargebackFixture(_ScenarioModel):
     fee_cents: NonNegativeCents
 
 
+class FulfillmentFixture(_ScenarioModel):
+    invoice_ref: LogicalRef
+    payment_ref: LogicalRef
+    first_order: StrictBool
+    address_mismatch: StrictBool
+    rush_requested: StrictBool
+    verification_result: VerificationResult
+
+
 class InitialState(_ScenarioModel):
     reference_date: ScenarioDate
     currency: Literal["USD"]
@@ -280,6 +291,9 @@ class InitialState(_ScenarioModel):
     )
     chargeback: ChargebackFixture | None = Field(
         default=None, exclude_if=lambda dispute: dispute is None
+    )
+    fulfillment: FulfillmentFixture | None = Field(
+        default=None, exclude_if=lambda order: order is None
     )
 
 
@@ -605,6 +619,33 @@ def _validate_chargeback(state: InitialState, invoices: dict[str, InvoiceFixture
         raise _ScenarioFieldError(path, "invalid chargeback evidence dates or total")
 
 
+def _validate_fulfillment(state: InitialState, invoices: dict[str, InvoiceFixture]) -> None:
+    order = state.fulfillment
+    if order is None:
+        return
+    path = "initial_state.fulfillment"
+    invoice = _require(invoices, order.invoice_ref, f"{path}.invoice_ref")
+    payments = {
+        op.ref: op for op in state.historical_operations if isinstance(op, HistoricalPayment)
+    }
+    payment = _require(payments, order.payment_ref, f"{path}.payment_ref")
+    if (
+        state.chargeback is not None
+        or invoice.invoice_type is not InvoiceType.RECEIVABLE
+        or payment.invoice_ref != invoice.ref
+        or payment.amount_cents != invoice.amount_cents
+        or any(
+            isinstance(op, HistoricalRefund) and op.payment_ref == payment.ref
+            for op in state.historical_operations
+        )
+        or not invoice.invoice_date <= state.reference_date
+        or state.reference_date.toordinal() + DEADLINE_DAYS + 2 > date.max.toordinal()
+    ):
+        raise _ScenarioFieldError(
+            path, "fulfillment requires a separate, fully paid customer order with valid dates"
+        )
+
+
 class ScenarioDefinition(_ScenarioModel):
     schema_version: Literal["1.0"]
     metadata: ScenarioMetadata
@@ -698,6 +739,7 @@ class ScenarioDefinition(_ScenarioModel):
                 )
         _validate_evaluation(self.evaluation, invoices, payment_invoices)
         _validate_chargeback(state, invoices)
+        _validate_fulfillment(state, invoices)
         return self
 
     def to_agent_task(self) -> AgentTask:

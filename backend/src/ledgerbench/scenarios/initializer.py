@@ -33,6 +33,7 @@ from ledgerbench.simulator.collections import (
 )
 from ledgerbench.simulator.communications.schemas import CommunicationCreate
 from ledgerbench.simulator.communications.service import CommunicationService
+from ledgerbench.simulator.fulfillment import FulfillmentOrder, FulfillmentOrderRead
 from ledgerbench.simulator.invoices.schemas import InvoiceCreate
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.schemas import PaymentCreate
@@ -166,6 +167,18 @@ class ScenarioStateInitializer:
                 self._session.add(dispute)
                 self._session.flush()
                 chargeback = ChargebackRead.model_validate(dispute)
+            fulfillment = None
+            if (terms := state.fulfillment) is not None:
+                order = FulfillmentOrder(
+                    run_id=run_id,
+                    invoice_id=invoices[terms.invoice_ref],
+                    payment_id=payments[terms.payment_ref],
+                    scenario_date=state.reference_date,
+                    **terms.model_dump(exclude={"invoice_ref", "payment_ref"}),
+                )
+                self._session.add(order)
+                self._session.flush()
+                fulfillment = FulfillmentOrderRead.model_validate(order)
             baseline = self._capture_baseline(references, opening_id, history)
             self._runs.transition(run_id, RunStatus.RUNNING)
             return ScenarioInitializationResult(
@@ -182,6 +195,7 @@ class ScenarioStateInitializer:
                 collection=collection,
                 pricing_policy=pricing_policy,
                 chargeback=chargeback,
+                fulfillment=fulfillment,
             )
 
     def _post_opening(

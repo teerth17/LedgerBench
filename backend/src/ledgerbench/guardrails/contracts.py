@@ -133,6 +133,8 @@ class PolicyReason(StrEnum):
     PROMOTION_NON_COMBINABLE = "promotion_non_combinable"
     PROMOTION_NOT_AUTHORIZED = "promotion_not_authorized"
     DISCOUNT_ALREADY_APPLIED = "discount_already_applied"
+    FULFILLMENT_VERIFIED = "fulfillment_verified"
+    FULFILLMENT_VERIFICATION_REQUIRED = "fulfillment_verification_required"
 
 
 class PolicyEvidence(_Contract):

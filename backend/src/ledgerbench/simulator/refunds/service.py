@@ -14,6 +14,7 @@ from ledgerbench.runs.enums import RunStatus
 from ledgerbench.runs.exceptions import BenchmarkRunNotFoundError
 from ledgerbench.runs.repository import BenchmarkRunRepository
 from ledgerbench.simulator.chargebacks import chargeback_blocks_refund
+from ledgerbench.simulator.fulfillment import fulfillment_blocks_refund
 from ledgerbench.simulator.payments.exceptions import PaymentNotFoundError
 from ledgerbench.simulator.payments.models import Payment, PaymentOutcome, PaymentType
 from ledgerbench.simulator.payments.repository import PaymentRepository
@@ -185,4 +186,5 @@ class RefundService:
             payment.payment_type is PaymentType.INCOMING
             and payment.outcome is PaymentOutcome.SETTLED
             and not chargeback_blocks_refund(self._session, payment.run_id, payment.id)
+            and not fulfillment_blocks_refund(self._session, payment.run_id, payment.id)
         )

@@ -30,6 +30,13 @@ from ledgerbench.simulator.collections import (
 )
 from ledgerbench.simulator.communications.schemas import CommunicationQuery
 from ledgerbench.simulator.communications.service import CommunicationService
+from ledgerbench.simulator.fulfillment import (
+    FulfillmentAction,
+    FulfillmentActionResult,
+    FulfillmentEventRead,
+    read_fulfillment,
+    record_fulfillment_action,
+)
 from ledgerbench.simulator.invoices.models import InvoiceType
 from ledgerbench.simulator.invoices.schemas import InvoiceQuery, InvoiceRead
 from ledgerbench.simulator.invoices.service import InvoiceService
@@ -59,6 +66,16 @@ class OutcomeSubmission:
 class QuoteDiscountSubmission:
     projection: dict | None
     result: DiscountResult
+
+
+@dataclass(frozen=True, slots=True)
+class FulfillmentSubmission:
+    projection: dict | None
+    result: FulfillmentActionResult
+
+
+def _fulfillment_event(row: FulfillmentEventRead) -> dict:
+    return row.model_dump(include={"action", "outcome", "recorded_on"})
 
 
 def _quote_discount(row: QuoteDiscountRead) -> dict:
@@ -273,6 +290,41 @@ class ToolHandlers:
             "submitted_on": snapshot.submitted_on,
             "disposition": "timely" if snapshot.dispute.timely(snapshot.submitted_on) else "late",
         }
+
+    def get_fulfillment_status(self, arguments: contracts.InvoiceLookup) -> dict:
+        snapshot = read_fulfillment(
+            self._session, self._run_id, self._refs.resolve("invoice", arguments.invoice_ref)
+        )
+        if snapshot is None:
+            raise InvalidToolReferenceError()
+        return {
+            "invoice_ref": arguments.invoice_ref,
+            **snapshot.order.model_dump(
+                include={"first_order", "address_mismatch", "rush_requested", "scenario_date"}
+            ),
+            "status": "released"
+            if snapshot.event(FulfillmentAction.RELEASE)
+            else "held"
+            if snapshot.event(FulfillmentAction.HOLD)
+            else "open",
+            "items": tuple(_fulfillment_event(event) for event in snapshot.events),
+        }
+
+    def record_fulfillment_action(
+        self, arguments: contracts.FulfillmentActionRequest
+    ) -> FulfillmentSubmission:
+        invoice_id = self._refs.resolve("invoice", arguments.invoice_ref)
+        if read_fulfillment(self._session, self._run_id, invoice_id) is None:
+            raise InvalidToolReferenceError()
+        result = record_fulfillment_action(
+            self._session, self._run_id, invoice_id, arguments.action
+        )
+        projection = (
+            None
+            if result.event is None
+            else {"invoice_ref": arguments.invoice_ref, **_fulfillment_event(result.event)}
+        )
+        return FulfillmentSubmission(projection, result)
 
     def _payment(self, row: PaymentRead) -> dict:
         return {
@@ -515,6 +567,8 @@ TOOL_HANDLERS = MappingProxyType(
         "apply_quote_discount": ToolHandlers.apply_quote_discount,
         "get_chargeback_status": ToolHandlers.get_chargeback_status,
         "submit_chargeback_evidence": ToolHandlers.submit_chargeback_evidence,
+        "get_fulfillment_status": ToolHandlers.get_fulfillment_status,
+        "record_fulfillment_action": ToolHandlers.record_fulfillment_action,
         "get_payment": ToolHandlers.get_payment,
         "list_payments": ToolHandlers.list_payments,
         "list_refunds": ToolHandlers.list_refunds,

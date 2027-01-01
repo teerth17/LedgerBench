@@ -10,6 +10,7 @@ from ledgerbench.ledger.journal.schemas import JournalEntryRead, JournalTransact
 from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.simulator.chargebacks import ChargebackSnapshot
 from ledgerbench.simulator.collections import CollectionEventRead
+from ledgerbench.simulator.fulfillment import FulfillmentSnapshot
 from ledgerbench.simulator.invoices.schemas import InvoiceSettlement
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.pricing import PricingPolicyRead, QuoteDiscountRead
@@ -29,6 +30,7 @@ EvidenceKind = Literal[
     "collection_event",
     "quote_discount",
     "chargeback",
+    "fulfillment",
 ]
 
 
@@ -58,6 +60,7 @@ class FinalState(_EvaluationModel):
     pricing_policy: PricingPolicyRead | None = None
     quote_discounts: tuple[QuoteDiscountRead, ...] = ()
     chargeback: ChargebackSnapshot | None = None
+    fulfillment: FulfillmentSnapshot | None = None
 
 
 class EvidenceReference(_EvaluationModel):

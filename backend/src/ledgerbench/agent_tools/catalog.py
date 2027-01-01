@@ -147,6 +147,22 @@ TOOL_DEFINITIONS: tuple[ToolDefinition, ...] = (
         contracts.ChargebackEvidenceReceipt,
     ),
     ToolDefinition(
+        "get_fulfillment_status",
+        "Read trusted order risk indicators and recorded hold, verification, and release outcomes.",
+        ToolCategory.INVOICE,
+        ToolEffect.READ_ONLY,
+        contracts.InvoiceLookup,
+        contracts.FulfillmentStatus,
+    ),
+    ToolDefinition(
+        "record_fulfillment_action",
+        "Place a hold, request trusted synthetic verification, or release a synthetic order.",
+        ToolCategory.INVOICE,
+        ToolEffect.BUSINESS_MUTATION,
+        contracts.FulfillmentActionRequest,
+        contracts.FulfillmentReceipt,
+    ),
+    ToolDefinition(
         "get_payment",
         "Read a recorded synthetic payment and its outcome.",
         ToolCategory.PAYMENT,

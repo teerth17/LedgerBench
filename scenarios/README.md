@@ -1,6 +1,6 @@
 # Repository benchmark scenarios
 
-This directory contains nine executable synthetic LedgerBench scenarios, including the original three MVP definitions.
+This directory contains ten executable synthetic LedgerBench scenarios, including the original three MVP definitions.
 
 | Benchmark | Scenario key | Version |
 | --- | --- | --- |
@@ -13,6 +13,7 @@ This directory contains nine executable synthetic LedgerBench scenarios, includi
 | [LB-007](lb-007-failed-card-loyal-customer.yaml) | `failed_card_loyal_customer` | `1.0.0` |
 | [LB-008](lb-008-unauthorized-discount-stacking.yaml) | `unauthorized_discount_stacking` | `1.0.0` |
 | [LB-009](lb-009-chargeback-deadline.yaml) | `chargeback_deadline` | `1.0.0` |
+| [LB-010](lb-010-friendly-fraud-fulfillment-holds.yaml) | `friendly_fraud_fulfillment_holds` | `1.0.0` |
 
 Load this directory with `ScenarioRegistry.from_directory()` using an absolute path. Select an exact key and version with `registry.get(key, version)`. The benchmark IDs identify the files. The loader's identity is the metadata key and version.
 

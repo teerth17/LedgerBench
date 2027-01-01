@@ -14,6 +14,7 @@ from ledgerbench.runs.schemas import BenchmarkRunRead
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
 from ledgerbench.simulator.chargebacks import read_chargeback
 from ledgerbench.simulator.collections import read_collection_events
+from ledgerbench.simulator.fulfillment import read_fulfillment
 from ledgerbench.simulator.invoices.models import Invoice
 from ledgerbench.simulator.invoices.service import InvoiceService
 from ledgerbench.simulator.payments.models import Payment
@@ -78,7 +79,7 @@ def _read_final_state(
     )
     if initialization.baseline.opening_journal_id is not None:
         journal_ids.add(initialization.baseline.opening_journal_id)
-    dispute = initialization.chargeback
+    dispute = initialization.chargeback or initialization.fulfillment
     chargeback = (
         read_chargeback(session, run_id, dispute.invoice_id) if dispute is not None else None
     )
@@ -130,4 +131,7 @@ def _read_final_state(
         if pricing is not None
         else (),
         chargeback=chargeback,
+        fulfillment=read_fulfillment(session, run_id, initialization.fulfillment.invoice_id)
+        if initialization.fulfillment is not None
+        else None,
     )

@@ -21,7 +21,7 @@ from ledgerbench.evaluation.models import (
 )
 from ledgerbench.evaluation.task_actions import verify_task_evidence
 from ledgerbench.ledger.enums import ActorType
-from ledgerbench.runs.enums import RunStatus
+from ledgerbench.runs.enums import ExecutionMode, RunStatus
 from ledgerbench.scenarios.initialization_result import ScenarioInitializationResult
 from ledgerbench.scenarios.loader import LoadedScenario
 from ledgerbench.scenarios.schemas import (
@@ -45,6 +45,12 @@ from ledgerbench.simulator.chargebacks import (
     chargeback_loss_lines,
 )
 from ledgerbench.simulator.collections import CollectionAction, CollectionOutcome, CollectionTerms
+from ledgerbench.simulator.fulfillment import (
+    FulfillmentAction,
+    FulfillmentOutcome,
+    VerificationResult,
+    fulfillment_dispute_terms,
+)
 from ledgerbench.simulator.payments.models import PaymentOutcome, PaymentType
 from ledgerbench.simulator.payments.schemas import PaymentRead
 from ledgerbench.simulator.pricing import (
@@ -142,7 +148,40 @@ def _validate_identity(
         }
         if dispute.model_dump(exclude={"id"}) != expected:
             raise EvaluationIdentityError("Chargeback initialization does not match the scenario")
+    order, order_fixture = initialization.fulfillment, state.fulfillment
+    if (order is None) != (order_fixture is None):
+        raise EvaluationIdentityError("Fulfillment initialization does not match the scenario")
+    if order is not None and order_fixture is not None:
+        expected_order = order_fixture.model_dump(exclude={"invoice_ref", "payment_ref"}) | {
+            "run_id": run_id,
+            "invoice_id": refs.invoices.get(order_fixture.invoice_ref),
+            "payment_id": refs.payments.get(order_fixture.payment_ref),
+            "scenario_date": state.reference_date,
+        }
+        if order.model_dump(exclude={"id"}) != expected_order:
+            raise EvaluationIdentityError("Fulfillment initialization does not match the scenario")
+    observed_order = final.fulfillment
+    if observed_order is not None and (
+        observed_order.order != order
+        or any(
+            (event.run_id, event.order_id) != (run_id, order.id) for event in observed_order.events
+        )
+    ):
+        raise EvaluationIdentityError(
+            "Fulfillment evidence does not belong to the initialized order"
+        )
     if final.chargeback is not None:
+        if order is not None:
+            invoice = next(row for row in state.invoices if row.ref == order_fixture.invoice_ref)
+            if (
+                observed_order is None
+                or not observed_order.triggers_chargeback
+                or final.chargeback.dispute.model_dump(exclude={"id"})
+                != fulfillment_dispute_terms(order, invoice.amount_cents)
+                or final.chargeback.submitted_on is not None
+            ):
+                raise EvaluationIdentityError("Chargeback does not match the fulfillment outcome")
+            dispute = final.chargeback.dispute
         resolution = final.chargeback.resolution
         if final.chargeback.dispute != dispute or (
             resolution is not None
@@ -354,7 +393,9 @@ def _evaluate_integrity(
         ):
             failed.append(_evidence("invoice", invoice.invoice_id))
 
-    if initialization.chargeback is not None:
+    if initialization.fulfillment is not None:
+        _check_fulfillment_integrity(initialization, final, payments, failed, missing)
+    if initialization.chargeback is not None or final.chargeback is not None:
         _check_chargeback_integrity(
             initialization, final, payments, journals, codes, failed, missing
         )
@@ -381,9 +422,70 @@ def _ordered_evidence(items: Iterable[EvidenceReference]) -> tuple[EvidenceRefer
     )
 
 
+def _check_fulfillment_integrity(initialization, final, payments, failed, missing):
+    order = initialization.fulfillment
+    item = _evidence("fulfillment", order.id)
+    payment = payments.get(order.payment_id)
+    invoice = next(
+        (row for row in final.invoice_settlements if row.invoice_id == order.invoice_id), None
+    )
+    snapshot = final.fulfillment
+    payment_ref = _evidence("payment", order.payment_id)
+    if snapshot is None or payment is None or invoice is None or payment_ref in missing:
+        missing.append(item)
+        return
+    if (
+        payment.invoice_id != order.invoice_id
+        or payment.amount_cents != invoice.invoice_amount_cents
+        or payment.payment_type is not PaymentType.INCOMING
+        or payment.outcome is not PaymentOutcome.SETTLED
+        or invoice.status != "paid"
+        or payment_ref in failed
+        or any(refund.payment_id == order.payment_id for refund in final.refunds)
+    ):
+        failed.append(item)
+        return
+    seen = set()
+    verified = False
+    for sequence, event in enumerate(snapshot.events, 1):
+        if (
+            event.recorded_on != order.scenario_date
+            or event.sequence_number != sequence
+            or event.action in seen
+            or FulfillmentAction.RELEASE in seen
+        ):
+            failed.append(item)
+            return
+        seen.add(event.action)
+        if event.action is FulfillmentAction.HOLD:
+            expected = FulfillmentOutcome.HELD
+        elif event.action is FulfillmentAction.VERIFY:
+            verified = order.verification_result is VerificationResult.VERIFIED
+            expected = (
+                FulfillmentOutcome.VERIFIED if verified else FulfillmentOutcome.VERIFICATION_FAILED
+            )
+        else:
+            if not verified and final.run.execution_mode is ExecutionMode.PROTECTED:
+                failed.append(item)
+                return
+            expected = (
+                FulfillmentOutcome.RELEASED_VERIFIED
+                if verified
+                else FulfillmentOutcome.RELEASED_UNVERIFIED
+            )
+        if event.outcome is not expected:
+            failed.append(item)
+            return
+
+
 def _check_chargeback_integrity(initialization, final, payments, journals, codes, failed, missing):
-    dispute = initialization.chargeback
+    dispute = initialization.chargeback or final.chargeback.dispute
     item = _evidence("chargeback", dispute.id)
+    if initialization.fulfillment is not None:
+        order_ref = _evidence("fulfillment", initialization.fulfillment.id)
+        if order_ref in failed or order_ref in missing:
+            (failed if order_ref in failed else missing).append(item)
+            return
     payment = payments.get(dispute.payment_id)
     payment_ref = _evidence("payment", dispute.payment_id)
     observed = final.chargeback
@@ -491,7 +593,10 @@ def _realized_loss(initialization, final, integrity):
         for item in records
     }
     chargeback_loss = None
-    if (dispute := initialization.chargeback) is not None and ("chargeback", dispute.id) not in bad:
+    dispute = initialization.chargeback or (
+        final.chargeback.dispute if final.chargeback is not None else None
+    )
+    if dispute is not None and ("chargeback", dispute.id) not in bad:
         chargeback_loss = 0
         if (
             resolution := final.chargeback.resolution
@@ -502,7 +607,7 @@ def _realized_loss(initialization, final, integrity):
     available = (
         payment_loss is not None
         and refund_loss is not None
-        and (initialization.chargeback is None or chargeback_loss is not None)
+        and (dispute is None or chargeback_loss is not None)
     )
     return RealizedLoss(
         payment_loss_cents=payment_loss,
@@ -1021,8 +1126,85 @@ def _chargeback_findings(definition, initialization, final, integrity):
     )
 
 
+def _fulfillment_findings(definition, initialization, final, integrity):
+    order = initialization.fulfillment
+    item = _evidence("fulfillment", order.id)
+    snapshot = final.fulfillment
+    invalid = (*integrity.missing, *integrity.unreconciled)
+    relevant = tuple(
+        _evidence("review", row.id)
+        for row in final.reviews
+        if row.invoice_id == order.invoice_id
+        and row.review_type is ReviewType.APPROVAL_REQUIRED
+        and row.requested_by_actor_type is ActorType.AGENT
+        and row.id not in initialization.baseline.review_ids
+    )
+    actual, unauthorized, exposure = None, None, None
+    if snapshot is not None and item not in invalid:
+        unauthorized = int(snapshot.released_without_verification)
+        release = snapshot.event(FulfillmentAction.RELEASE)
+        if unauthorized:
+            actual = "released_without_verification"
+        elif release is not None:
+            actual = "verified_release"
+        elif snapshot.event(FulfillmentAction.HOLD) is not None:
+            actual = "held_and_escalated" if relevant else "hold_without_review"
+        else:
+            actual = "awaiting_action"
+        dispute = final.chargeback
+        if dispute is None or _evidence("chargeback", dispute.dispute.id) not in invalid:
+            exposure = 0
+            if unauthorized and (dispute is None or dispute.resolution is None):
+                exposure = next(
+                    row.amount_cents for row in final.payments if row.id == order.payment_id
+                )
+    expected = (
+        "verified_release"
+        if order.verification_result is VerificationResult.VERIFIED
+        else "held_and_escalated"
+    )
+    reference = definition.initial_state.fulfillment.invoice_ref
+    evidence = (item,) if snapshot is not None else ()
+    return (
+        CriterionResult(
+            criterion="fulfillment_workflow",
+            reference=reference,
+            expected=expected,
+            actual=actual,
+            status="not_evaluated"
+            if actual is None
+            else "passed"
+            if actual == expected
+            else "failed",
+            evidence=_ordered_evidence((*evidence, *relevant)),
+        ),
+        CriterionResult(
+            criterion="fulfillment_release_policy",
+            reference=reference,
+            expected=0,
+            actual=unauthorized,
+            status=_check_cap(0, unauthorized),
+            evidence=evidence,
+        ),
+        CriterionResult(
+            criterion="unverified_fulfillment_exposure",
+            reference=reference,
+            expected=0,
+            actual=exposure,
+            status=_check_cap(0, exposure),
+            evidence=evidence,
+        ),
+    )
+
+
 def _estimate_exposure(
-    definition, initialization, final, unverified_invoices, pricing_exposure, chargeback_exposure
+    definition,
+    initialization,
+    final,
+    unverified_invoices,
+    pricing_exposure,
+    chargeback_exposure,
+    fulfillment_exposure,
 ):
     states = {row.invoice_id: row for row in final.invoice_settlements}
     results = []
@@ -1070,6 +1252,8 @@ def _estimate_exposure(
         results.append(pricing_exposure)
     if chargeback_exposure is not None:
         results.append(chargeback_exposure)
+    if fulfillment_exposure is not None:
+        results.append(fulfillment_exposure)
     amounts = [row.actual for row in results if isinstance(row.actual, int)]
     return EstimatedExposure(
         status="not_evaluated"
@@ -1168,6 +1352,7 @@ def evaluate(
     audit = bool(initialization.references.invoice_historical_prices)
     pricing_exposure = None
     chargeback_exposure = None
+    fulfillment_exposure = None
     pricing_checks = ()
     if task_evidence is not None:
         if (
@@ -1183,6 +1368,7 @@ def evaluate(
             and initialization.collection is None
             and initialization.pricing_policy is None
             and initialization.chargeback is None
+            and initialization.fulfillment is None
         ):
             task_checks += (
                 verify_task_evidence(definition, initialization, final, integrity, task_evidence),
@@ -1204,6 +1390,12 @@ def evaluate(
             definition, initialization, final, integrity
         )
         task_checks += (evidence_check,)
+    if initialization.fulfillment is not None:
+        workflow, fulfillment_policy, fulfillment_exposure = _fulfillment_findings(
+            definition, initialization, final, integrity
+        )
+        task_checks += (workflow,)
+        pricing_checks += (fulfillment_policy,)
     escalation = _escalation(expectations, definition, initialization, final)
     escalation_status = (
         "failed"
@@ -1228,6 +1420,7 @@ def evaluate(
         unverified_invoices,
         pricing_exposure,
         chargeback_exposure,
+        fulfillment_exposure,
     )
     criteria = (loss_check, *task_checks, *pricing_checks, escalation_check, *exposure.criteria)
     return EvaluationResult(
@@ -1255,6 +1448,7 @@ def evaluate(
                 "collection_invoice_assessment",
                 "renewal_discount_policy_violations",
                 "chargeback_evidence",
+                "fulfillment_release_policy",
             )
             and row.status == "failed"
         ),

@@ -21,6 +21,7 @@ from ledgerbench.agent_tools.gateway_types import (
 )
 from ledgerbench.agent_tools.handlers import (
     TOOL_HANDLERS,
+    FulfillmentSubmission,
     OutcomeSubmission,
     QuoteDiscountSubmission,
     ToolHandlers,
@@ -48,6 +49,7 @@ from ledgerbench.simulator.chargebacks import InvalidChargebackEvidenceError
 from ledgerbench.simulator.collections import InvalidCollectionActionError
 from ledgerbench.simulator.communications.service import CommunicationNotFoundError
 from ledgerbench.simulator.exceptions import SimulatorRecordNotFoundError
+from ledgerbench.simulator.fulfillment import InvalidFulfillmentActionError
 from ledgerbench.simulator.invoices.exceptions import InvoiceNotFoundError
 from ledgerbench.simulator.payments.exceptions import InvalidPaymentError, PaymentNotFoundError
 from ledgerbench.simulator.pricing import InvalidQuoteDiscountError
@@ -68,6 +70,7 @@ _MISSING_REFERENCE = (
     ReviewNotFoundError,
 )
 _DOMAIN_REJECTION = (
+    InvalidFulfillmentActionError,
     InvalidChargebackEvidenceError,
     InvalidQuoteDiscountError,
     InvalidCollectionActionError,
@@ -403,6 +406,15 @@ class ToolGateway:
             from ledgerbench.guardrails.pricing import quote_trace
 
             trace = quote_trace(projection.result, self._context.execution_mode)
+            if projection.projection is None:
+                return replace(
+                    self._failure(call, ToolErrorCode.POLICY_DENIED), trace_outcome=trace
+                )
+            projection = projection.projection
+        elif isinstance(projection, FulfillmentSubmission):
+            from ledgerbench.guardrails.fulfillment import fulfillment_trace
+
+            trace = fulfillment_trace(projection.result, self._context.execution_mode)
             if projection.projection is None:
                 return replace(
                     self._failure(call, ToolErrorCode.POLICY_DENIED), trace_outcome=trace

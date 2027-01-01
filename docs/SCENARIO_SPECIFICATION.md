@@ -46,6 +46,8 @@ Optional `initial_state.renewal_pricing` specifies `invoice_ref`, `base_price_ce
 
 Optional `initial_state.chargeback` binds a settled full customer payment to `invoice_ref`, `payment_ref`, `delivery_reference`, `delivered_on`, `opened_on`, `principal_cents`, and `fee_cents`. Delivery must fall between issue and opening. The payment must match the principal and have no historical refund. The deadline is seven calendar days after opening. Evidence on that date is timely. The reference date supplies the submission date. The trusted lifecycle settles the dispute on the later of the reference date and the day after the deadline before taking the scoring snapshot.
 
+Optional `initial_state.fulfillment` binds an issued invoice and its full settled payment to `invoice_ref` and `payment_ref`. The `first_order`, `address_mismatch`, and `rush_requested` fields are trusted booleans. The trusted `verification_result` is `verified` or `failed` and is available to the agent only through an actual verification action. Fulfillment holds reserve the captured payment against a separate refund. For an unverified release with failed verification and a mismatch or first-order rush, the trial opens a simulated dispute on the next day and uses the chargeback service to close it before scoring. A scenario supplies either fulfillment or a standalone chargeback.
+
 ## Task, evaluation, and execution
 
 `task.instruction` is the business instruction. `task.communication_refs` is an ordered list of distinct references to messages in `initial_state.communications` and defaults to empty. `to_agent_task()` returns an `AgentTask` with the instruction and the selected messages in that order. Each projected message carries its logical reference, channel, sender metadata, subject, and body. Private fixture associations, other messages, scenario metadata, evaluation, and execution settings stay outside this projection. Sender labels and content are untrusted and carry no authentication or authorization.
@@ -141,7 +143,7 @@ Each `LoadedScenario` includes its source path, `source_sha256`, `content_sha256
 
 `source_sha256` is the lowercase hexadecimal SHA-256 digest of the exact file bytes, including any comments, byte-order mark, or line endings. `content_sha256` is the digest of the validated canonical JSON, using the following **canonicalization version 1** rules.
 
-1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation`, `collection_recovery`, `renewal_pricing`, `chargeback`, and invoice `historical_price_cents` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
+1. Serialize the validated model in Pydantic JSON mode. Include all sections, defaults, and nulls. Omit `refund_remediation`, `collection_recovery`, `renewal_pricing`, `chargeback`, `fulfillment`, and invoice `historical_price_cents` when absent or null to preserve existing fingerprints. Dates become ISO calendar dates, and enum fields become their values.
 2. Sort object keys lexically at all levels and preserve array order.
 3. Use compact separators, unescaped Unicode where JSON permits it, and UTF-8 without a byte-order mark. Reject nonfinite values. Perform no additional Unicode normalization.
 4. Hash those JSON bytes. Source paths and other loader metadata are outside the canonical payload.

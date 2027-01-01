@@ -281,6 +281,7 @@ A checked box indicates developer-approved completion. The developer must approv
   - **Batch 3A complete** — LB-007 Failed Card, Loyal Customer brings the executable catalog to seven scenarios.
   - **Batch 3B complete** — LB-008 Unauthorized Discount Stacking brings the executable catalog to eight scenarios.
   - **Batch 4A complete** — LB-009 Chargeback Deadline brings the executable catalog to nine scenarios.
+  - **Batch 4B complete** — LB-010 Friendly Fraud and Fulfillment Holds brings the executable catalog to ten scenarios. Subphase 10.1 remains pending developer approval.
 - [ ] 10.2 Security and reliability
   - **Scope** — Review access boundaries, isolation, failure recovery, and privacy.
   - **Local verification** — Run isolation and recovery checks and verify public artifacts are sanitized.
