@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test:unit": "node --test \"tests/*.test.mjs\"",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "next": "16.5.3",
@@ -16,6 +18,7 @@
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "16.5.3",
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "4.3.5",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",

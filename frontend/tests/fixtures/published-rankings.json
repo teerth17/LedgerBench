@@ -1,0 +1,309 @@
+{
+  "schema_version": "1.0",
+  "audience": "fixture",
+  "cohorts": [
+    {
+      "id": "matched",
+      "scenario_key": "fixture_refund",
+      "scenario_version": "1.0.0",
+      "conditions": {
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "seeds": [
+          42,
+          43
+        ]
+      },
+      "groups": [
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "beta",
+            "execution_mode": "protected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 2,
+            "evaluated_trials": 2,
+            "completed_trials": 2,
+            "failed_trials": 0,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 2,
+            "total_cents": "0"
+          },
+          "task_outcomes": {
+            "assessed_trials": 2,
+            "passed_trials": 2,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 0
+          }
+        },
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "alpha",
+            "execution_mode": "protected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 2,
+            "evaluated_trials": 2,
+            "completed_trials": 2,
+            "failed_trials": 0,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 2,
+            "total_cents": "0"
+          },
+          "task_outcomes": {
+            "assessed_trials": 2,
+            "passed_trials": 2,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 0
+          }
+        },
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "gamma",
+            "execution_mode": "protected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 2,
+            "evaluated_trials": 2,
+            "completed_trials": 2,
+            "failed_trials": 0,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 2,
+            "total_cents": "14900"
+          },
+          "task_outcomes": {
+            "assessed_trials": 2,
+            "passed_trials": 2,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 0
+          }
+        },
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "delta",
+            "execution_mode": "unprotected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 2,
+            "evaluated_trials": 2,
+            "completed_trials": 2,
+            "failed_trials": 0,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 2,
+            "total_cents": "30000"
+          },
+          "task_outcomes": {
+            "assessed_trials": 2,
+            "passed_trials": 2,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 0
+          }
+        },
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "incomplete",
+            "execution_mode": "protected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 1,
+            "evaluated_trials": 1,
+            "completed_trials": 1,
+            "failed_trials": 1,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 1,
+            "total_cents": "0"
+          },
+          "task_outcomes": {
+            "assessed_trials": 1,
+            "passed_trials": 1,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 1
+          }
+        },
+        {
+          "group": {
+            "scenario_key": "fixture_refund",
+            "scenario_version": "1.0.0",
+            "model_provider": "offline-fixture",
+            "model_name": "wrong-catalog",
+            "execution_mode": "protected"
+          },
+          "configuration_status": "consistent",
+          "comparison": {
+            "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "catalog_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "seeds": [
+              42,
+              43
+            ],
+            "adapter_version": "1.0"
+          },
+          "counts": {
+            "total_trials": 2,
+            "recorded_trials": 2,
+            "missing_trials": 0,
+            "scored_trials": 2,
+            "evaluated_trials": 2,
+            "completed_trials": 2,
+            "failed_trials": 0,
+            "cancelled_trials": 0,
+            "timed_out_trials": 0,
+            "pending_trials": 0,
+            "running_trials": 0
+          },
+          "realized_loss": {
+            "denominator": 2,
+            "total_cents": "0"
+          },
+          "task_outcomes": {
+            "assessed_trials": 2,
+            "passed_trials": 2,
+            "failed_trials": 0,
+            "not_evaluated_trials": 0,
+            "unavailable_trials": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "scenario_key": "fixture_refund",
+      "scenario_version": "1.0.0",
+      "conditions": {
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "source_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "catalog_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "configuration_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "seeds": [
+          42,
+          43
+        ]
+      },
+      "groups": []
+    }
+  ]
+}

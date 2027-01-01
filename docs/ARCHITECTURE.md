@@ -217,6 +217,8 @@ The replay viewer reads ordered trace events, linked postings, and recorded eval
 
 The comparison dashboard reads suite aggregates and per-trial evidence through the existing API on the Next.js server. It applies compatibility checks to the recorded experiment settings before showing paired financial charts or a realized-loss delta. It keeps missing scores unavailable and links recorded executions to replay. See the [financial comparison dashboard](FINANCIAL_COMPARISON_DASHBOARD.md).
 
+The leaderboard reads an explicit, sanitized snapshot on the Next.js server. It validates matched cohorts and ranks complete scores inside each execution mode. Playwright runs the real frontend against a loopback fixture API and a development-only fixture snapshot. See the [leaderboard and frontend testing specification](LEADERBOARD_AND_FRONTEND_TESTING.md).
+
 | Component | Responsibility |
 | --- | --- |
 | Presentation layer | Expose scenario discovery, run configuration, comparisons, and the leaderboard. |
