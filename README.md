@@ -42,7 +42,7 @@ Both modes use the controlled gateway and preserve run isolation, balanced journ
 
 ## Development status
 
-Phases 1 through 7 and Subphases 8.1 through 8.6 are complete. Subphase 8.7 (Leaderboard and Frontend Testing) is in progress. Licensing is pending confirmation.
+Phases 1 through 8 are complete. Subphase 9.1 (CLI Foundation) is in progress. Licensing is pending confirmation.
 
 Submit one benchmark run to `POST /api/v1/runs` and follow its progress using the returned status URL. Configure the local scenario root and choose an exact provider and model. OpenRouter is registered by default. See the [background execution specification](docs/BACKGROUND_EXECUTION_SPECIFICATION.md).
 
@@ -116,6 +116,18 @@ uv run --locked python -c "import ledgerbench; print('LedgerBench package initia
 ```
 
 uv resolves dependencies, synchronizes the environment, and installs the backend package with one tool. It creates `backend/.venv` to keep project packages separate from the system Python and other projects. Commit `backend/uv.lock` so contributors can synchronize the same resolved project dependencies. Git excludes `backend/.venv` because it contains generated, machine-specific files that uv can recreate locally.
+
+### Run the CLI
+
+From `backend/`, install the locked dependencies and run the installed `ledgerbench` command.
+
+```powershell
+uv sync --locked
+uv run --locked ledgerbench --help
+uv run --locked ledgerbench --version
+```
+
+Running `ledgerbench` without arguments also shows help. Help and version work without PostgreSQL, a scenario directory, or provider credentials. Successful invocations exit with status `0`. Invalid commands and options print a usage error to stderr and exit with status `2`. In an activated backend environment, run `ledgerbench` directly.
 
 ### Run the frontend locally
 

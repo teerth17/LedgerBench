@@ -12,8 +12,12 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.2,<7",
     "sqlalchemy>=2,<3",
+    "typer>=0.35.0",
     "uvicorn>=0.57.0",
 ]
+
+[project.scripts]
+ledgerbench = "ledgerbench.cli:app"
 
 [build-system]
 requires = ["hatchling==1.27.0"]
